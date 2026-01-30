@@ -32,19 +32,24 @@ export default function Home() {
   useEffect(() => {
     const SHEET_ID = "14hg74J-k4Wlzi3EulkouXfefWzBcuJQ89J70b-0wgAQ";
     const API_KEY = "AIzaSyBhjziOYoLoj76NCoSMAd7GZMww5vK1agc";
-    const RANGE_FINAL = "final!A1:BFI1043";
-    const RANGE_PRODUCTS = "Products!A1:F272";
+    const RANGE_AREA = "Area!A1:BFI1043";
+    const RANGE_VOLUMN = "Volumn!A1:BFI1043";
+    const RANGE_VALUE = "Value Market!A1:BFI1043";
+    const RANGE_PRODUCTS = "Products!A1:F758";
 
-    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_FINAL}&ranges=${RANGE_PRODUCTS}&key=${API_KEY}`)
+    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&key=${API_KEY}`)
       .then(res => {
         if (!res.ok) throw new Error("Auth/Network error");
         return res.json();
       })
       .then(data => {
-        if (data.valueRanges && data.valueRanges[0].values) {
-          const finalValues = data.valueRanges[0].values;
-          const productValues = data.valueRanges[1]?.values || [];
-          const processed = parseGoogleSheetResponse(finalValues, productValues);
+        if (data.valueRanges && data.valueRanges.length >= 4) {
+          const areaValues = data.valueRanges[0].values || [];
+          const volumnValues = data.valueRanges[1].values || [];
+          const valueValues = data.valueRanges[2].values || [];
+          const productValues = data.valueRanges[3].values || [];
+
+          const processed = parseGoogleSheetResponse(areaValues, volumnValues, valueValues, productValues);
           setSheetData(processed);
         }
       })
@@ -130,6 +135,14 @@ export default function Home() {
     );
   };
 
+  const handleMapClick = () => {
+    setSelectedLocation(null);
+    setSelectedCrops([]);
+    setIsMobileInfoOpen(false);
+    setIsBottomSheetOpen(false);
+    setIsOpenInfoPanel(false);
+  };
+
   return (
     <main className="flex items-center justify-center min-h-screen bg-black overflow-hidden font-sans">
       <div className="relative w-full h-screen flex">
@@ -165,6 +178,7 @@ export default function Home() {
           <VietnamMap
             selectedLocation={selectedLocation}
             onFeatureClick={handleFeatureClick}
+            onMapClick={handleMapClick}
             highlightedProvinceCodes={selectedLocation ? [] : highlightedProvinceCodes}
           />
         </div>

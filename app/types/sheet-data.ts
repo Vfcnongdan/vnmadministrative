@@ -1,6 +1,7 @@
 export interface MedicineData {
     name: string;
-    value: string;
+    volume: string;
+    valueMarket: string;
     imageUrl?: string;
     pest?: string;
 }
@@ -11,12 +12,14 @@ export interface StageData {
     totalArea?: string;
     opportunity?: string;
     pests: string[];
+    solution?: string; // Information about the solution/pests for this stage
 }
 
 export interface CropData {
     name: string;
     totalArea: string;
     opportunity?: string;
+    totalVolume?: string;
     stages: StageData[];
 }
 
@@ -25,6 +28,7 @@ export interface ProcessedLocationData {
     ward: string;
     totalArea: string;
     opportunity: string;
+    totalVolume?: string;
     crops: CropData[];
     rawValues?: string[];
 }
@@ -42,3 +46,4 @@ export interface SheetResult {
 export interface SheetData {
     [key: string]: string;
 }
+

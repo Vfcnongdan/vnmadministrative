@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { SelectedLocation } from "../types/administrative";
@@ -68,7 +68,14 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
 
   // Handle selected location - zoom and highlight
   useEffect(() => {
-    if (!selectedLocation) return;
+    if (!selectedLocation) {
+      // Clear highlight when nothing is selected
+      if (highlightLayerRef.current) {
+        map.removeLayer(highlightLayerRef.current);
+        highlightLayerRef.current = null;
+      }
+      return;
+    }
 
     // Clear previous highlight
     if (highlightLayerRef.current) {
@@ -178,13 +185,27 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
   );
 }
 
+interface MapEventsProps {
+  onMapClick: () => void;
+}
+
+function MapEvents({ onMapClick }: MapEventsProps) {
+  useMapEvents({
+    click: () => {
+      onMapClick();
+    }
+  });
+  return null;
+}
+
 interface VietnamMapProps {
   selectedLocation: SelectedLocation | null;
   onFeatureClick: (location: SelectedLocation) => void;
+  onMapClick: () => void;
   highlightedProvinceCodes?: string[];
 }
 
-export default function VietnamMap({ selectedLocation, onFeatureClick, highlightedProvinceCodes = [] }: VietnamMapProps) {
+export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [] }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
 
   useEffect(() => {
@@ -200,7 +221,7 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, highlight
   const onEachFeature = (feature: any, layer: L.Layer) => {
     layer.on({
       click: (e) => {
-        // L.DomEvent.stopPropagation(e);
+        L.DomEvent.stopPropagation(e);
         const props = feature.properties;
         onFeatureClick({
           type: "province",
@@ -247,6 +268,8 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, highlight
           onFeatureClick={onFeatureClick}
           highlightedProvinceCodes={highlightedProvinceCodes}
         />
+
+        <MapEvents onMapClick={onMapClick} />
 
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked name="Vệ tinh (Satellite)">
