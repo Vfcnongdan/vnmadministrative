@@ -71,6 +71,15 @@ export function parseGoogleSheetResponse(
   }
 
   // 4. Index Data Rows for robust matching
+  const areaMap = new Map<string, any[]>();
+  for (let i = 2; i < areaValues.length; i++) {
+    const row = areaValues[i];
+    if (row && row.length >= 2) {
+      const key = normalizeLocationName(row[0]) + "|" + normalizeLocationName(row[1]);
+      areaMap.set(key, row);
+    }
+  }
+
   const volMap = new Map<string, any[]>();
   for (let i = 3; i < volumnValues.length; i++) {
     const row = volumnValues[i];
@@ -93,23 +102,37 @@ export function parseGoogleSheetResponse(
 
   // Start from row 2 (first data row of Area)
   for (let r = 2; r < areaValues.length; r++) {
-    const areaRow = areaValues[r];
-    if (!areaRow || areaRow.length < 2) continue;
+    const areaRowRaw = areaValues[r];
+    if (!areaRowRaw || areaRowRaw.length < 2) continue;
 
-    const province = (areaRow[0] || "").trim();
-    const ward = (areaRow[1] || "").trim();
+    const province = (areaRowRaw[0] || "").trim();
+    const ward = (areaRowRaw[1] || "").trim();
+    const isProvinceLevel = (ward.toLowerCase() === "all" || !ward);
+    const wardLower = ward.toLowerCase();
+
+    // 1. Skip "Total" rows from being added as final locations, but capture their data for "All" rows
+    if (wardLower === "total") continue;
+
     const locKey = normalizeLocationName(province) + "|" + normalizeLocationName(ward);
 
-    const volRow = volMap.get(locKey);
-    const valRow = valMap.get(locKey);
+    // If it's a province-level "All" row, we look for matching "Total" row data
+    let areaRow = areaRowRaw;
+    let currentVolRow = volMap.get(locKey);
+    let currentValRow = valMap.get(locKey);
 
-    // The location's "official" total area is from Column C (index 2)
+    if (isProvinceLevel) {
+      const totalKey = normalizeLocationName(province) + "|total";
+      areaRow = areaMap.get(totalKey) || areaRow;
+      currentVolRow = volMap.get(totalKey) || currentVolRow;
+      currentValRow = valMap.get(totalKey) || currentValRow;
+    }
+
     const location: ProcessedLocationData = {
       province,
       ward: ward,
       totalArea: areaRow[2] || "0",
-      opportunity: (valRow && valRow[2]) || "0",
-      totalVolume: (volRow && volRow[2]) || "0",
+      opportunity: (currentValRow && currentValRow[2]) || "0",
+      totalVolume: (currentVolRow && currentVolRow[2]) || "0",
       crops: []
     };
 
@@ -137,8 +160,8 @@ export function parseGoogleSheetResponse(
 
     // Add Volumn and Value Market data (Medicines)
     medCols.forEach(col => {
-      const volVal = (volRow && volRow[col.colIndex] || "").trim();
-      const marketVal = (valRow && valRow[col.colIndex] || "").trim();
+      const volVal = (currentVolRow && currentVolRow[col.colIndex] || "").trim();
+      const marketVal = (currentValRow && currentValRow[col.colIndex] || "").trim();
 
       if ((!volVal || volVal === "0") && (!marketVal || marketVal === "0")) return;
 
@@ -169,12 +192,14 @@ export function parseGoogleSheetResponse(
       });
     });
 
-    // 5. Finalize crop areas (Sum of stages as requested)
+    // 5. Finalize crop areas
     location.crops = Array.from(cropsMap.values()).map(crop => {
+      // Sum stages for all levels (both Province/All and Ward)
       const sumArea = crop.stages.reduce((sum, stage) => {
         const val = parseFloat((stage.totalArea || "0").replace(/,/g, ""));
         return sum + (isNaN(val) ? 0 : val);
       }, 0);
+
       return {
         ...crop,
         totalArea: sumArea > 0 ? String(sumArea) : crop.totalArea
