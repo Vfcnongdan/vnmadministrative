@@ -1,4 +1,5 @@
 import { ProcessedLocationData, CropData, StageData, MedicineData, SheetResult, ProductInfo } from "../types/sheet-data";
+import { normalizeLocationName } from "./location";
 
 export function parseGoogleSheetResponse(
   areaValues: string[][],
@@ -69,21 +70,38 @@ export function parseGoogleSheetResponse(
     });
   }
 
-  // 4. Process Data Rows
-  // We'll iterate through areaValues and use indices to look up other sheets
-  // This assumes the row order (provinces/wards) is identical across sheets.
+  // 4. Index Data Rows for robust matching
+  const volMap = new Map<string, any[]>();
+  for (let i = 3; i < volumnValues.length; i++) {
+    const row = volumnValues[i];
+    if (row && row.length >= 2) {
+      const key = normalizeLocationName(row[0]) + "|" + normalizeLocationName(row[1]);
+      volMap.set(key, row);
+    }
+  }
+
+  const valMap = new Map<string, any[]>();
+  for (let i = 4; i < valueValues.length; i++) {
+    const row = valueValues[i];
+    if (row && row.length >= 2) {
+      const key = normalizeLocationName(row[0]) + "|" + normalizeLocationName(row[1]);
+      valMap.set(key, row);
+    }
+  }
+
   const locations: ProcessedLocationData[] = [];
 
   // Start from row 2 (first data row of Area)
   for (let r = 2; r < areaValues.length; r++) {
     const areaRow = areaValues[r];
-    const volRow = volumnValues[r + 1]; // Volumn has 3 header rows, so row 3 is first data row
-    const valRow = valueValues[r + 2]; // Value Market has 4 header rows, so row 4 is first data row
-
     if (!areaRow || areaRow.length < 2) continue;
 
     const province = (areaRow[0] || "").trim();
     const ward = (areaRow[1] || "").trim();
+    const locKey = normalizeLocationName(province) + "|" + normalizeLocationName(ward);
+
+    const volRow = volMap.get(locKey);
+    const valRow = valMap.get(locKey);
 
     // The location's "official" total area is from Column C (index 2)
     const location: ProcessedLocationData = {

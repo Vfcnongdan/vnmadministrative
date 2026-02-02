@@ -10,6 +10,7 @@ interface LocationListProps {
   selectedLocation: SelectedLocation | null;
   onLocationClick: (location: SelectedLocation) => void;
   highlightedProvinceCodes?: string[];
+  highlightedWardCodes?: string[];
 }
 
 export default function LocationList({
@@ -17,6 +18,7 @@ export default function LocationList({
   selectedLocation,
   onLocationClick,
   highlightedProvinceCodes = [],
+  highlightedWardCodes = [],
 }: LocationListProps) {
   const [expandedProvince, setExpandedProvince] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -127,7 +129,9 @@ export default function LocationList({
                       key={ward.code}
                       className={`pl-8 pr-3 py-2 cursor-pointer hover:bg-blue-50 transition-colors ${isActive("ward", province.code, ward.code)
                         ? "bg-blue-50 border-l-4 border-blue-400 font-medium"
-                        : ""
+                        : highlightedWardCodes.includes(ward.code)
+                          ? "bg-green-50 border-l-4 border-green-400"
+                          : ""
                         }`}
                       onClick={(e) => {
                         e.stopPropagation();

@@ -27,9 +27,10 @@ interface MapControllerProps {
   selectedLocation: SelectedLocation | null;
   onFeatureClick: (location: SelectedLocation) => void;
   highlightedProvinceCodes?: string[];
+  highlightedWardCodes?: string[];
 }
 
-function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, highlightedProvinceCodes = [] }: MapControllerProps) {
+function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, highlightedProvinceCodes = [], highlightedWardCodes = [] }: MapControllerProps) {
   const map = useMap();
   const highlightLayerRef = useRef<L.LayerGroup | null>(null);
   const [wardGeoJson, setWardGeoJson] = useState<any>(null);
@@ -123,6 +124,9 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
 
     if (highlightedProvinceCodes.length > 0) {
       highlightedProvinceCodes.forEach(code => {
+        // Only highlight province if it's NOT the selected province (blue has priority)
+        if (selectedLocation?.provinceCode === code && selectedLocation.type === 'province') return;
+
         const feature = provinceGeoJson.features.find((f: any) => f.properties.code === code);
         if (feature) {
           L.geoJSON(feature, {
@@ -143,7 +147,40 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
     return () => {
       map.removeLayer(group);
     };
-  }, [highlightedProvinceCodes, provinceGeoJson, map]);
+  }, [highlightedProvinceCodes, provinceGeoJson, map, selectedLocation]);
+
+  // Handle highlighted wards (from filter + province selected)
+  useEffect(() => {
+    if (!wardGeoJson || !map) return;
+
+    const group = L.layerGroup();
+
+    if (highlightedWardCodes.length > 0) {
+      highlightedWardCodes.forEach(code => {
+        // Only highlight ward if it's NOT the strictly selected ward (blue has priority)
+        if (selectedLocation?.wardCode === code && selectedLocation.type === 'ward') return;
+
+        const feature = wardGeoJson.features.find((f: any) => f.properties.code === code);
+        if (feature) {
+          L.geoJSON(feature, {
+            style: {
+              color: "#10B981", // Green for filtered results
+              weight: 2,
+              fillOpacity: 0.5,
+              fillColor: "#10B981",
+            },
+            interactive: false
+          }).addTo(group);
+        }
+      });
+
+      group.addTo(map);
+    }
+
+    return () => {
+      map.removeLayer(group);
+    };
+  }, [highlightedWardCodes, wardGeoJson, map, selectedLocation]);
 
   return (
     <>
@@ -203,9 +240,10 @@ interface VietnamMapProps {
   onFeatureClick: (location: SelectedLocation) => void;
   onMapClick: () => void;
   highlightedProvinceCodes?: string[];
+  highlightedWardCodes?: string[];
 }
 
-export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [] }: VietnamMapProps) {
+export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [], highlightedWardCodes = [] }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
 
   useEffect(() => {
@@ -267,6 +305,7 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
           selectedLocation={selectedLocation}
           onFeatureClick={onFeatureClick}
           highlightedProvinceCodes={highlightedProvinceCodes}
+          highlightedWardCodes={highlightedWardCodes}
         />
 
         <MapEvents onMapClick={onMapClick} />

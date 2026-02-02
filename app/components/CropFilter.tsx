@@ -5,14 +5,14 @@ import { ChevronIcon } from "@/public/icon/chevron";
 
 interface CropFilterProps {
     availableCrops: string[];
-    selectedCrops: string[];
+    selectedCrop: string | null;
     onCropToggle: (crop: string) => void;
     onClearAll: () => void;
 }
 
 export default function CropFilter({
     availableCrops,
-    selectedCrops,
+    selectedCrop,
     onCropToggle,
     onClearAll,
 }: CropFilterProps) {
@@ -38,9 +38,9 @@ export default function CropFilter({
             >
                 <div className="flex items-center gap-2 overflow-hidden">
                     <span className="text-gray-500 shrink-0">
-                        {selectedCrops.length > 0 ? (
+                        {selectedCrop ? (
                             <span className="bg-blue-600 text-white min-w-[20px] h-5 px-1.5 rounded-full flex items-center justify-center text-[10px] font-bold">
-                                {selectedCrops.length}
+                                1
                             </span>
                         ) : (
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -48,12 +48,8 @@ export default function CropFilter({
                             </svg>
                         )}
                     </span>
-                    <span className={`truncate font-medium ${selectedCrops.length > 0 ? "text-blue-600" : "text-gray-700"}`}>
-                        {selectedCrops.length === 0
-                            ? "Tất cả cây trồng"
-                            : selectedCrops.length === 1
-                                ? selectedCrops[0]
-                                : `${selectedCrops.length} loại cây đã chọn`}
+                    <span className={`truncate font-medium ${selectedCrop ? "text-blue-600" : "text-gray-700"}`}>
+                        {selectedCrop ? selectedCrop : "Tất cả cây trồng"}
                     </span>
                 </div>
                 <ChevronIcon className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isOpen ? "rotate-90" : "rotate-0"}`} />
@@ -63,7 +59,7 @@ export default function CropFilter({
                 <div className="absolute left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[60] py-2 animate-in fade-in zoom-in-95 duration-200">
                     <div className="px-3 pb-2 border-b border-gray-50 flex items-center justify-between">
                         <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Danh sách cây trồng</span>
-                        {selectedCrops.length > 0 && (
+                        {selectedCrop && (
                             <button
                                 onClick={(e) => { e.stopPropagation(); onClearAll(); }}
                                 className="text-[10px] font-bold text-red-500 hover:text-red-600"
@@ -73,23 +69,26 @@ export default function CropFilter({
                         )}
                     </div>
                     <div className="max-h-60 overflow-y-auto py-1">
+                        <div
+                            onClick={() => { onClearAll(); setIsOpen(false); }}
+                            className={`flex items-center px-4 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors ${!selectedCrop ? "bg-blue-50/50 text-blue-600 font-bold" : "text-gray-600"}`}
+                        >
+                            <span className="text-sm">Tất cả cây trồng</span>
+                        </div>
                         {availableCrops.map((crop) => (
                             <div
                                 key={crop}
-                                onClick={() => onCropToggle(crop)}
-                                className="flex items-center px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors"
+                                onClick={() => { onCropToggle(crop); setIsOpen(false); }}
+                                className={`flex items-center justify-between px-4 py-2.5 hover:bg-blue-50 cursor-pointer transition-colors ${selectedCrop === crop ? "bg-blue-50 text-blue-700 font-bold" : "text-gray-600"}`}
                             >
-                                <div className={`w-4 h-4 rounded border flex items-center justify-center mr-3 transition-colors ${selectedCrops.includes(crop) ? "bg-blue-600 border-blue-600" : "bg-white border-gray-300"
-                                    }`}>
-                                    {selectedCrops.includes(crop) && (
-                                        <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={4} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    )}
-                                </div>
-                                <span className={`text-sm ${selectedCrops.includes(crop) ? "text-blue-700 font-medium" : "text-gray-600"}`}>
+                                <span className="text-sm">
                                     {crop}
                                 </span>
+                                {selectedCrop === crop && (
+                                    <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                )}
                             </div>
                         ))}
                     </div>

@@ -13,9 +13,10 @@ interface InfoPanelProps {
   sheetData: ProcessedLocationData[];
   provinces: Province[];
   productCatalog: Record<string, ProductInfo>;
+  selectedCrop: string | null;
 }
 
-export default function InfoPanel({ selectedLocation, sheetData, provinces, productCatalog }: InfoPanelProps) {
+export default function InfoPanel({ selectedLocation, sheetData, provinces, productCatalog, selectedCrop }: InfoPanelProps) {
   const [match, setMatch] = useState<ProcessedLocationData | null>(null);
   const [activeCropIndex, setActiveCropIndex] = useState(0);
 
@@ -29,21 +30,40 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
     const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
     const provinceNameNormalized = parentProvince ? normalizeLocationName(parentProvince.name) : "";
 
-    const found = sheetData.find((row) => {
-      const rowProvince = normalizeLocationName(row.province);
-      const rowWard = normalizeLocationName(row.ward);
+    let found: ProcessedLocationData | null = null;
 
-      if (selectedLocation.type === "province") {
-        return rowProvince === selectedNameNormalized &&
-          (rowWard === "total" || !rowWard);
-      } else {
+    if (selectedLocation.type === "province") {
+      const provinceRows = sheetData.filter(
+        (row) => normalizeLocationName(row.province) === selectedNameNormalized
+      );
+
+      // Prioritize "total" over "all" or empty
+      found = provinceRows.find((row) => normalizeLocationName(row.ward) === "total") ||
+        provinceRows.find((row) => normalizeLocationName(row.ward) === "all") ||
+        provinceRows.find((row) => !normalizeLocationName(row.ward)) ||
+        null;
+    } else {
+      found = sheetData.find((row) => {
+        const rowProvince = normalizeLocationName(row.province);
+        const rowWard = normalizeLocationName(row.ward);
         return rowWard === selectedNameNormalized && rowProvince === provinceNameNormalized;
-      }
-    });
+      }) || null;
+    }
 
-    setMatch(found || null);
-    setActiveCropIndex(0); // Reset to first crop when location changes
-  }, [selectedLocation, sheetData, provinces]);
+    setMatch(found);
+
+    // If there's a selected crop filter, find its index in the location's crops
+    if (found && selectedCrop) {
+      const idx = found.crops.findIndex(c => c.name === selectedCrop);
+      if (idx !== -1) {
+        setActiveCropIndex(idx);
+      } else {
+        setActiveCropIndex(0);
+      }
+    } else {
+      setActiveCropIndex(0);
+    }
+  }, [selectedLocation, sheetData, provinces, selectedCrop]);
 
   if (!selectedLocation) {
     return (

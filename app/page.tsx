@@ -26,7 +26,7 @@ export default function Home() {
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isOpenInfoPanel, setIsOpenInfoPanel] = useState(false);
-  const [selectedCrops, setSelectedCrops] = useState<string[]>([]);
+  const [selectedCrop, setSelectedCrop] = useState<string | null>(null);
 
   // Fetch Sheet Data
   useEffect(() => {
@@ -117,11 +117,10 @@ export default function Home() {
   const availableCrops = Array.from(new Set(sheetData.locations.flatMap(item => item.crops.map(c => c.name)).filter(Boolean))).sort();
 
   // Get province codes that grow selected crops
-  const highlightedProvinceCodes = selectedCrops.length > 0
+  const highlightedProvinceCodes = selectedCrop
     ? Array.from(new Set(sheetData.locations
-      .filter(item => item.crops.some(c => selectedCrops.includes(c.name)))
+      .filter(item => item.crops.some(c => c.name === selectedCrop))
       .map(item => {
-        // Robust matching for province names to get codes
         const rowProv = normalizeLocationName(item.province || "");
         const matchingProv = provinces.find(p => normalizeLocationName(p.name) === rowProv);
         return matchingProv?.code;
@@ -129,15 +128,36 @@ export default function Home() {
       .filter(Boolean) as string[]))
     : [];
 
+  // Get ward codes in the selected province that grow the selected crop
+  const highlightedWardCodes = (selectedCrop && selectedLocation)
+    ? (() => {
+      const provinceCode = selectedLocation.provinceCode;
+      const province = provinces.find(p => p.code === provinceCode);
+      if (!province) return [];
+
+      const provinceNormalized = normalizeLocationName(province.name);
+
+      return sheetData.locations
+        .filter(item =>
+          normalizeLocationName(item.province) === provinceNormalized &&
+          item.crops.some(c => c.name === selectedCrop)
+        )
+        .map(item => {
+          const wardNormalized = normalizeLocationName(item.ward || "");
+          const matchingWard = province.wards.find(w => normalizeLocationName(w.name) === wardNormalized);
+          return matchingWard?.code;
+        })
+        .filter(Boolean) as string[];
+    })()
+    : [];
+
   const handleCropToggle = (crop: string) => {
-    setSelectedCrops(prev =>
-      prev.includes(crop) ? prev.filter(c => c !== crop) : [...prev, crop]
-    );
+    setSelectedCrop(prev => prev === crop ? null : crop);
   };
 
   const handleMapClick = () => {
     setSelectedLocation(null);
-    setSelectedCrops([]);
+    setSelectedCrop(null);
     setIsMobileInfoOpen(false);
     setIsBottomSheetOpen(false);
     setIsOpenInfoPanel(false);
@@ -152,13 +172,13 @@ export default function Home() {
             <h3 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Lọc theo cây trồng</h3>
             <CropFilter
               availableCrops={availableCrops}
-              selectedCrops={selectedCrops}
+              selectedCrop={selectedCrop}
               onCropToggle={handleCropToggle}
-              onClearAll={() => setSelectedCrops([])}
+              onClearAll={() => setSelectedCrop(null)}
             />
-            {selectedCrops.length > 0 && (
+            {selectedCrop && (
               <p className="text-[10px] text-blue-500 font-bold mt-3 italic bg-blue-50/50 p-2 rounded-lg border border-blue-100/50">
-                Đang hiển thị {highlightedProvinceCodes.length} tỉnh có trồng các loại cây này
+                Đang hiển thị {highlightedProvinceCodes.length} tỉnh có trồng cây này
               </p>
             )}
           </div>
@@ -167,7 +187,8 @@ export default function Home() {
               provinces={provinces}
               selectedLocation={selectedLocation}
               onLocationClick={handleLocationClick}
-              highlightedProvinceCodes={selectedLocation ? [] : highlightedProvinceCodes}
+              highlightedProvinceCodes={highlightedProvinceCodes}
+              highlightedWardCodes={highlightedWardCodes}
             />
           </div>
         </div>
@@ -179,7 +200,8 @@ export default function Home() {
             selectedLocation={selectedLocation}
             onFeatureClick={handleFeatureClick}
             onMapClick={handleMapClick}
-            highlightedProvinceCodes={selectedLocation ? [] : highlightedProvinceCodes}
+            highlightedProvinceCodes={highlightedProvinceCodes}
+            highlightedWardCodes={highlightedWardCodes}
           />
         </div>
 
@@ -197,6 +219,7 @@ export default function Home() {
               sheetData={sheetData.locations}
               provinces={provinces}
               productCatalog={sheetData.productCatalog}
+              selectedCrop={selectedCrop}
             />
           </div>
         )}
@@ -208,16 +231,17 @@ export default function Home() {
               <h3 className="text-xs font-bold text-gray-500 mb-3 uppercase tracking-widest">Lọc cây trồng</h3>
               <CropFilter
                 availableCrops={availableCrops}
-                selectedCrops={selectedCrops}
+                selectedCrop={selectedCrop}
                 onCropToggle={handleCropToggle}
-                onClearAll={() => setSelectedCrops([])}
+                onClearAll={() => setSelectedCrop(null)}
               />
             </div>
             <LocationList
               provinces={provinces}
               selectedLocation={selectedLocation}
               onLocationClick={handleLocationClick}
-              highlightedProvinceCodes={selectedLocation ? [] : highlightedProvinceCodes}
+              highlightedProvinceCodes={highlightedProvinceCodes}
+              highlightedWardCodes={highlightedWardCodes}
             />
           </BottomSheet>
 
@@ -250,6 +274,7 @@ export default function Home() {
                     sheetData={sheetData.locations}
                     provinces={provinces}
                     productCatalog={sheetData.productCatalog}
+                    selectedCrop={selectedCrop}
                   />
                 </div>
               </div>
