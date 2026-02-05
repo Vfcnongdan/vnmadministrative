@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { LogoutIcon } from "@/public/icon/logout";
 
 export default function HamburgerMenu() {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,6 +56,19 @@ export default function HamburgerMenu() {
               <span className="font-bold">Cài đặt Ứng dụng</span>
               {!deferredPrompt && <span className="text-[10px] text-gray-400">Đã cài đặt hoặc không hỗ trợ</span>}
             </div>
+          </button>
+
+          <div className="h-px bg-gray-100 my-1"></div>
+
+          <button
+            onClick={async () => {
+              await fetch("/api/logout", { method: "POST" });
+              window.location.href = "/login";
+            }}
+            className="w-full px-4 py-3 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-3 transition-colors"
+          >
+            <LogoutIcon className="w-[18px] h-[18px]" />
+            <span className="font-bold">Đăng xuất</span>
           </button>
 
           <div className="h-px bg-gray-100 my-1"></div>

@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { ChevronIcon } from "@/public/icon/chevron";
+import { FilterIcon } from "@/public/icon/filter";
+import { CheckIcon } from "@/public/icon/check";
 
 interface CropFilterProps {
     availableCrops: string[];
@@ -43,9 +45,7 @@ export default function CropFilter({
                                 1
                             </span>
                         ) : (
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                            </svg>
+                            <FilterIcon className="w-4 h-4" />
                         )}
                     </span>
                     <span className={`truncate font-medium ${selectedCrop ? "text-blue-600" : "text-gray-700"}`}>
@@ -85,9 +85,7 @@ export default function CropFilter({
                                     {crop}
                                 </span>
                                 {selectedCrop === crop && (
-                                    <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                    </svg>
+                                    <CheckIcon className="w-4 h-4 text-blue-600" />
                                 )}
                             </div>
                         ))}
