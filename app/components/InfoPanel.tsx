@@ -111,7 +111,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           <div className="flex items-center justify-between bg-blue-600 px-3 py-2 rounded-xl shadow-sm shadow-blue-100">
             <span className="text-[9px] text-blue-100 font-bold uppercase tracking-wider">Tiềm năng thị trường</span>
             <span className="text-sm font-black text-white leading-none">
-              {match?.opportunity ? `${formatNumber(match.opportunity)} triệu` : "---"}
+              {match?.opportunity ? `${formatNumber(Number(match.opportunity) / 1000000)} triệu` : "---"}
             </span>
           </div>
         </div>
@@ -231,7 +231,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                                   </div>
                                   <div className="flex items-center justify-between bg-blue-50/50 px-2 py-0.5 rounded border border-blue-100/40 text-blue-700">
                                     <span className="text-[8px] uppercase tracking-tighter opacity-70">Tiềm năng</span>
-                                    <span className="text-[10px]">{med.valueMarket ? `${formatNumber(med.valueMarket)} triệu` : "0 triệu"}</span>
+                                    <span className="text-[10px]">{med.valueMarket ? `${formatNumber(Number(med.valueMarket) / 1000000)} triệu` : "0 triệu"}</span>
                                   </div>
                                 </div>
                               </div>
