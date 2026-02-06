@@ -2,12 +2,35 @@
 
 import { useState, useEffect } from "react";
 import { LogoutIcon } from "@/public/icon/logout";
+import { UsersIcon } from "@/public/icon/users";
+import Link from "next/link";
 
 export default function HamburgerMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
+    // Check if on iOS
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    setIsIOS(ios);
+
+    // Check if already installed
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
+    setIsStandalone(standalone);
+
+    // Check if user is admin
+    fetch("/api/auth/session")
+      .then(res => res.json())
+      .then(data => {
+        if (data.user?.username === "admin") {
+          setIsAdmin(true);
+        }
+      })
+      .catch(() => { });
+
     const handler = (e: any) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -41,24 +64,32 @@ export default function HamburgerMenu() {
 
       {isOpen && (
         <div className="absolute top-12 right-0 w-48 bg-white rounded-xl shadow-2xl border border-gray-100 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-          <button
-            onClick={handleInstall}
-            disabled={!deferredPrompt}
-            className={`w-full px-4 py-3 text-left text-sm flex items-center gap-3 transition-colors ${deferredPrompt
-              ? 'text-gray-700 hover:bg-blue-50 hover:text-blue-600'
-              : 'text-gray-300 cursor-not-allowed'
-              }`}
-          >
-            <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 border border-gray-100">
-              <img src="/icon-512.png" alt="App Icon" className="w-full h-full object-cover" />
+          {!isStandalone && (
+            <div className="w-full">
+              <button
+                onClick={handleInstall}
+                disabled={!deferredPrompt && !isIOS}
+                className={`w-full px-4 py-3 text-left text-sm flex items-center gap-3 transition-colors ${deferredPrompt || isIOS
+                  ? 'text-gray-700 hover:bg-blue-50 hover:text-blue-600'
+                  : 'text-gray-300 cursor-not-allowed'
+                  }`}
+              >
+                <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 border border-gray-100">
+                  <img src="/icon-512.png" alt="App Icon" className="w-full h-full object-cover" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-bold">Cài đặt Ứng dụng</span>
+                  {isIOS && !deferredPrompt && (
+                    <span className="text-[10px] text-blue-500 font-medium">Nhấn Chia sẻ &gt; Thêm vào màn hình chính</span>
+                  )}
+                  {!isIOS && !deferredPrompt && (
+                    <span className="text-[10px] text-gray-400">Đã cài đặt hoặc không hỗ trợ</span>
+                  )}
+                </div>
+              </button>
+              <div className="h-px bg-gray-100 my-1"></div>
             </div>
-            <div className="flex flex-col">
-              <span className="font-bold">Cài đặt Ứng dụng</span>
-              {!deferredPrompt && <span className="text-[10px] text-gray-400">Đã cài đặt hoặc không hỗ trợ</span>}
-            </div>
-          </button>
-
-          <div className="h-px bg-gray-100 my-1"></div>
+          )}
 
           <button
             onClick={async () => {
@@ -70,6 +101,20 @@ export default function HamburgerMenu() {
             <LogoutIcon className="w-[18px] h-[18px]" />
             <span className="font-bold">Đăng xuất</span>
           </button>
+
+          {isAdmin && (
+            <>
+              <div className="h-px bg-gray-100 my-1"></div>
+              <Link
+                href="/admin/users"
+                className="w-full px-4 py-3 text-left text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
+                <UsersIcon className="w-[18px] h-[18px]" />
+                <span className="font-bold">Quản lý User</span>
+              </Link>
+            </>
+          )}
 
           <div className="h-px bg-gray-100 my-1"></div>
 

@@ -90,9 +90,9 @@ export default function LoginPage() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-slate-200 transition-colors"
                 >
                   {showPassword ? (
-                    <EyeOffIcon className="text-slate-400 hover:text-slate-200 transition-colors" />
+                    <EyeOffIcon className="w-5 h-5 text-slate-400 hover:text-slate-200 transition-colors" />
                   ) : (
-                    <EyeIcon className="text-slate-400 hover:text-slate-200 transition-colors" />
+                    <EyeIcon className="w-5 h-5text-slate-400 hover:text-slate-200 transition-colors" />
                   )}
                 </button>
               </div>
@@ -111,7 +111,7 @@ export default function LoginPage() {
             >
               {isLoading ? (
                 <>
-                  <LoadingSpinner className="w-[10px] h-[10px] text-white" />
+                  <LoadingSpinner className="w-[18px] h-[18px] text-white" />
                   Đang xử lý...
                 </>
               ) : (
@@ -123,7 +123,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-slate-500 text-sm mt-8">
-          Hệ thống quản lý dữ liệu bản đồ Việt Nam
+          Hệ thống quản lý dữ liệu bản đồ nông nghiệp Việt Nam
         </p>
       </div>
 

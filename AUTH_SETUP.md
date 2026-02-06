@@ -38,11 +38,36 @@ function doPost(e) {
       return loginUser(username, password);
     }
     
+    // Yêu cầu token hoặc mật khẩu quản trị để lấy danh sách user
+    if (action === "getUsers") {
+       return listUsers(data.requester);
+    }
+    
     return createJsonResponse({ success: false, message: "Hành động không được hỗ trợ" });
     
   } catch (error) {
     return createJsonResponse({ success: false, message: error.toString() });
   }
+}
+
+function listUsers(requester) {
+  if (requester !== "admin") {
+    return createJsonResponse({ success: false, message: "Không có quyền" });
+  }
+  
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Users");
+  var data = sheet.getDataRange().getValues();
+  var users = [];
+  
+  for (var i = 1; i < data.length; i++) {
+    users.push({
+      username: data[i][0],
+      name: data[i][2] || ""
+    });
+  }
+  
+  return createJsonResponse({ success: true, users: users });
 }
 
 function loginUser(username, password) {

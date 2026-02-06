@@ -26,7 +26,13 @@ export async function middleware(request: NextRequest) {
 
   try {
     // Verify token
-    await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, SECRET);
+
+    // Protect admin routes
+    if (pathname.startsWith("/admin") && payload.username !== "admin") {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+
     return NextResponse.next();
   } catch (err) {
     // Token invalid or expired

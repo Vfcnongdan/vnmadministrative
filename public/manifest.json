@@ -3,20 +3,29 @@
     "short_name": "VN Agri Map",
     "description": "Bản đồ thể hiện cây trồng và thuốc theo vùng miền",
     "start_url": "/",
+    "scope": "/",
     "display": "standalone",
+    "orientation": "any",
     "background_color": "#ffffff",
     "theme_color": "#10B981",
     "icons": [
         {
-            "src": "/icon-512.png",
-            "sizes": "512x512",
+            "src": "/icon-192.png",
+            "sizes": "192x192",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
         },
         {
             "src": "/icon-512.png",
-            "sizes": "192x192",
-            "type": "image/png"
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-maskable.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ]
 }
