@@ -274,7 +274,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
       {/* Footer */}
       <div className="p-4 bg-gray-50 border-t border-gray-100">
         <p className="text-[9px] text-gray-400 text-center font-bold uppercase tracking-widest italic leading-none">
-          &copy; 2026 - Agriculture Data System v2.1
+          &copy; 2026 - VFC-Crops map v2.1
         </p>
       </div>
     </div>

@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bản đồ nông nghiệp Việt Nam",
+  title: "VFC-Crops map",
   description: "Ban đồ thể hiện cây trồng theo vùng miền",
 };
 
@@ -29,7 +29,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#10B981" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="VN Agri Map" />
+        <meta name="apple-mobile-web-app-title" content="VFC-Crops map" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body

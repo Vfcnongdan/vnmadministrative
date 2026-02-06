@@ -50,7 +50,7 @@ export default function LoginPage() {
           <div className="inline-block p-3 rounded-2xl bg-blue-600/20 mb-4 border border-blue-500/30">
             <ShieldIcon className="w-10 h-10 text-blue-400" />
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Vietnam Map</h1>
+          <h1 className="text-3xl font-bold text-white tracking-tight">VFC-Crops map</h1>
           <p className="text-slate-400 mt-2">Vui lòng đăng nhập để tiếp tục</p>
         </div>
 
@@ -123,7 +123,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <p className="text-center text-slate-500 text-sm mt-8">
-          Hệ thống quản lý dữ liệu bản đồ nông nghiệp Việt Nam
+          Hệ thống quản lý dữ liệu VFC-Crops map
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 {
-    "name": "Bản đồ Nông nghiệp Việt Nam",
-    "short_name": "VN Agri Map",
+    "name": "VFC-Crops map",
+    "short_name": "VFC-Crops map",
     "description": "Bản đồ thể hiện cây trồng và thuốc theo vùng miền",
     "start_url": "/",
     "scope": "/",
