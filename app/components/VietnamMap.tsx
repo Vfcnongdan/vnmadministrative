@@ -300,13 +300,7 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
         zoomControl={false}
         attributionControl={false}
       >
-        <MapController
-          provinceGeoJson={geoJson}
-          selectedLocation={selectedLocation}
-          onFeatureClick={onFeatureClick}
-          highlightedProvinceCodes={highlightedProvinceCodes}
-          highlightedWardCodes={highlightedWardCodes}
-        />
+
 
         <MapEvents onMapClick={onMapClick} />
 
@@ -345,6 +339,13 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
           />
         )}
 
+        <MapController
+          provinceGeoJson={geoJson}
+          selectedLocation={selectedLocation}
+          onFeatureClick={onFeatureClick}
+          highlightedProvinceCodes={highlightedProvinceCodes}
+          highlightedWardCodes={highlightedWardCodes}
+        />
       </MapContainer>
     </div>
   );
