@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap, useMapEvents, Pane } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { SelectedLocation } from "../types/administrative";
@@ -186,37 +186,39 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
     <>
       {/* Show ward borders of the selected province if available */}
       {wardGeoJson && (
-        <GeoJSON
-          key={`wards-${currentProvinceLoaded}`}
-          data={wardGeoJson}
-          style={{
-            color: "#666",
-            weight: 1,
-            fillOpacity: 0.05,
-            fillColor: "#000"
-          }}
-          onEachFeature={(feature, layer) => {
-            layer.on({
-              click: (e) => {
-                L.DomEvent.stopPropagation(e);
-                onFeatureClick({
-                  type: 'ward',
-                  provinceCode: feature.properties.provinceCode,
-                  wardCode: feature.properties.code,
-                  name: feature.properties.name
-                });
-              },
-              mouseover: (e) => {
-                const l = e.target;
-                l.setStyle({ fillOpacity: 0.2, weight: 2 });
-              },
-              mouseout: (e) => {
-                const l = e.target;
-                l.setStyle({ fillOpacity: 0.05, weight: 1 });
-              }
-            });
-          }}
-        />
+        <Pane name="wards-pane" style={{ zIndex: 500 }}>
+          <GeoJSON
+            key={`wards-${currentProvinceLoaded}`}
+            data={wardGeoJson}
+            style={{
+              color: "#666",
+              weight: 1,
+              fillOpacity: 0.05,
+              fillColor: "#000"
+            }}
+            onEachFeature={(feature, layer) => {
+              layer.on({
+                click: (e) => {
+                  L.DomEvent.stopPropagation(e);
+                  onFeatureClick({
+                    type: 'ward',
+                    provinceCode: feature.properties.provinceCode,
+                    wardCode: feature.properties.code,
+                    name: feature.properties.name
+                  });
+                },
+                mouseover: (e) => {
+                  const l = e.target;
+                  l.setStyle({ fillOpacity: 0.2, weight: 2 });
+                },
+                mouseout: (e) => {
+                  const l = e.target;
+                  l.setStyle({ fillOpacity: 0.05, weight: 1 });
+                }
+              });
+            }}
+          />
+        </Pane>
       )}
     </>
   );
