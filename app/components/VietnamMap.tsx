@@ -216,6 +216,16 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
                   l.setStyle({ fillOpacity: 0.05, weight: 1 });
                 }
               });
+              // Add tooltip
+              if (feature.properties && feature.properties.name) {
+                layer.bindTooltip(feature.properties.name, {
+                  direction: "top",
+                  offset: [0, -10],
+                  className: "map-tooltip",
+                  sticky: true,
+                  opacity: 1
+                });
+              }
             }}
           />
         </Pane>
@@ -286,6 +296,17 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
         });
       },
     });
+
+    // Add tooltip for provinces
+    if (feature.properties && feature.properties.name) {
+      layer.bindTooltip(feature.properties.name, {
+        direction: "top",
+        offset: [0, -10],
+        className: "map-tooltip",
+        sticky: true,
+        opacity: 1
+      });
+    }
   };
 
   return (
