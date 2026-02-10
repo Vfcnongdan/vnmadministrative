@@ -26,10 +26,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
       return;
     }
 
-    let selectedNameNormalized = normalizeLocationName(selectedLocation.name);
-    // Map "Tất cả" UI label to "all" matching key
-    if (selectedNameNormalized === "tatca") selectedNameNormalized = "all";
-
+    const selectedNameNormalized = normalizeLocationName(selectedLocation.name);
     const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
     const provinceNameNormalized = parentProvince ? normalizeLocationName(parentProvince.name) : "";
 
@@ -40,10 +37,18 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
         (row) => normalizeLocationName(row.province) === selectedNameNormalized
       );
 
-      // Total row contains the province parameters
-      found = provinceRows.find((row) => normalizeLocationName(row.ward) === "total") ||
-        provinceRows.find((row) => !normalizeLocationName(row.ward)) ||
-        null;
+      // Total row contains specs (Area, Volume, Opp), All row contains solutions (Crops)
+      const totalRow = provinceRows.find((row) => normalizeLocationName(row.ward) === "total");
+      const allRow = provinceRows.find((row) => normalizeLocationName(row.ward) === "all");
+
+      if (totalRow) {
+        found = {
+          ...totalRow,
+          crops: allRow && allRow.crops.length > 0 ? allRow.crops : totalRow.crops
+        };
+      } else {
+        found = allRow || provinceRows.find(r => !r.ward) || null;
+      }
     } else {
       found = sheetData.find((row) => {
         const rowProvince = normalizeLocationName(row.province);
