@@ -71,22 +71,9 @@ export function parseGoogleSheetResponse(
   }
 
   // Helper to accurately identify if a row is a "Total" summary row
-  const isTotalLabel = (prov: string, ward: string) => {
+  const isTotalLabel = (ward: string) => {
     const wardNorm = normalizeLocationName(ward);
-    const wardRaw = ward.toLowerCase().trim();
-    const provRaw = prov.toLowerCase().trim();
-
-    return (
-      wardNorm === "total" ||
-      wardNorm === "tongcong" ||
-      wardNorm === "sum" ||
-      wardRaw.includes("total") ||
-      wardRaw.includes("tong cong") ||
-      wardRaw.includes("tong cộng") ||
-      provRaw.endsWith("total") ||
-      provRaw.includes("tong cong") ||
-      provRaw.includes("tong cộng")
-    );
+    return wardNorm === "total";
   };
 
   // Helper to generate a standardized key for indexing and lookup
@@ -94,7 +81,7 @@ export function parseGoogleSheetResponse(
     const provNorm = normalizeLocationName(provinceRaw);
     let wardNorm = normalizeLocationName(wardRaw);
 
-    if (isTotalLabel(provinceRaw, wardRaw)) {
+    if (isTotalLabel(wardRaw)) {
       wardNorm = "total";
     }
 
@@ -102,45 +89,31 @@ export function parseGoogleSheetResponse(
   };
 
   // 4. Index Data Rows
-  // Strategy: Store "Total" rows in a separate map keyed by Province Name
-  const provinceTotalAreaMap = new Map<string, any[]>();
-  const provinceTotalVolMap = new Map<string, any[]>();
-  const provinceTotalValMap = new Map<string, any[]>();
-
-  const areaMap = new Map<string, any[]>(); // Standard map for Ward lookup
+  // Strategy: Index everything by province|ward
+  const areaMap = new Map<string, any[]>();
+  const volMap = new Map<string, any[]>();
+  const valMap = new Map<string, any[]>();
 
   // Index Area
   for (let i = 2; i < areaValues.length; i++) {
     const row = areaValues[i];
     if (row && row.length >= 2) {
-      if (isTotalLabel(row[0], row[1])) {
-        provinceTotalAreaMap.set(normalizeLocationName(row[0]), row);
-      } else {
-        areaMap.set(getStandardizedKey(row[0], row[1]), row);
-      }
+      areaMap.set(getStandardizedKey(row[0], row[1]), row);
     }
   }
 
   // Index Volume
-  const volMap = new Map<string, any[]>();
   for (let i = 3; i < volumnValues.length; i++) {
     const row = volumnValues[i];
     if (row && row.length >= 2) {
-      if (isTotalLabel(row[0], row[1])) {
-        provinceTotalVolMap.set(normalizeLocationName(row[0]), row);
-      }
       volMap.set(getStandardizedKey(row[0], row[1]), row);
     }
   }
 
   // Index Value
-  const valMap = new Map<string, any[]>();
   for (let i = 4; i < valueValues.length; i++) {
     const row = valueValues[i];
     if (row && row.length >= 2) {
-      if (isTotalLabel(row[0], row[1])) {
-        provinceTotalValMap.set(normalizeLocationName(row[0]), row);
-      }
       valMap.set(getStandardizedKey(row[0], row[1]), row);
     }
   }
@@ -149,30 +122,15 @@ export function parseGoogleSheetResponse(
 
   // Start from row 2 (first data row of Area)
   for (let r = 2; r < areaValues.length; r++) {
-    const areaRowRaw = areaValues[r];
-    if (!areaRowRaw || areaRowRaw.length < 2) continue;
+    const areaRow = areaValues[r];
+    if (!areaRow || areaRow.length < 2) continue;
 
-    const province = (areaRowRaw[0] || "").trim();
-    const ward = (areaRowRaw[1] || "").trim();
+    const province = (areaRow[0] || "").trim();
+    const ward = (areaRow[1] || "").trim();
 
-    // Check if this row is a Total row itself - if so, skip adding it as a separate location
-    if (isTotalLabel(province, ward)) continue;
-
-    const wardLower = ward.toLowerCase();
-    const isProvinceLevel = (wardLower === "all" || !ward);
     const locKey = getStandardizedKey(province, ward);
-
-    // If it's a province-level "All" row, we prioritize matching "Total" row data
-    let areaRow = areaRowRaw;
-    let currentVolRow = volMap.get(locKey);
-    let currentValRow = valMap.get(locKey);
-
-    if (isProvinceLevel) {
-      const provKey = normalizeLocationName(province);
-      areaRow = provinceTotalAreaMap.get(provKey) || areaRow;
-      currentVolRow = provinceTotalVolMap.get(provKey) || currentVolRow;
-      currentValRow = provinceTotalValMap.get(provKey) || currentValRow;
-    }
+    const currentVolRow = volMap.get(locKey);
+    const currentValRow = valMap.get(locKey);
 
     const location: ProcessedLocationData = {
       province,

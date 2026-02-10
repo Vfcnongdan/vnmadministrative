@@ -77,12 +77,8 @@ export default function Home() {
     fetch("/data/vietnam-administrative.json")
       .then((res) => res.json())
       .then((data) => {
-        const transformedProvinces: Province[] = data.map((province: any) => ({
-          name: province.name,
-          code: String(province.code),
-          danSo: province.danSo,
-          dienTich: province.dienTich,
-          wards: (province.wards || [])
+        const transformedProvinces: Province[] = data.map((province: any) => {
+          const wardList = (province.wards || [])
             .map((ward: any) => ({
               name: ward.name,
               code: String(ward.code),
@@ -90,8 +86,26 @@ export default function Home() {
               danSo: ward.danSo,
               dienTich: ward.dienTich,
             }))
-            .sort((a: any, b: any) => a.name.localeCompare(b.name, "vi")),
-        })).sort((a: Province, b: Province) => a.name.localeCompare(b.name, "vi"));
+            .sort((a: any, b: any) => a.name.localeCompare(b.name, "vi"));
+
+          // Add "Tất cả" as a virtual ward at the top
+          return {
+            name: province.name,
+            code: String(province.code),
+            danSo: province.danSo,
+            dienTich: province.dienTich,
+            wards: [
+              {
+                name: "Tất cả",
+                code: String(province.code) + "-all",
+                provinceCode: String(province.code),
+                danSo: null,
+                dienTich: null,
+              },
+              ...wardList
+            ],
+          };
+        }).sort((a: Province, b: Province) => a.name.localeCompare(b.name, "vi"));
         setProvinces(transformedProvinces);
       })
       .catch((err) => {
@@ -149,8 +163,13 @@ export default function Home() {
           item.crops.some(c => c.name === selectedCrop)
         )
         .map(item => {
-          const wardNormalized = normalizeLocationName(item.ward || "");
-          const matchingWard = province.wards.find(w => normalizeLocationName(w.name) === wardNormalized);
+          let wardNormalized = normalizeLocationName(item.ward || "");
+          if (wardNormalized === "all") wardNormalized = "all"; // already all
+
+          const matchingWard = province.wards.find(w => {
+            const wNorm = normalizeLocationName(w.name);
+            return wNorm === wardNormalized || (wNorm === "tatca" && wardNormalized === "all");
+          });
           return matchingWard?.code;
         })
         .filter(Boolean) as string[];

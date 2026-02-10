@@ -26,7 +26,10 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
       return;
     }
 
-    const selectedNameNormalized = normalizeLocationName(selectedLocation.name);
+    let selectedNameNormalized = normalizeLocationName(selectedLocation.name);
+    // Map "Tất cả" UI label to "all" matching key
+    if (selectedNameNormalized === "tatca") selectedNameNormalized = "all";
+
     const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
     const provinceNameNormalized = parentProvince ? normalizeLocationName(parentProvince.name) : "";
 
@@ -37,9 +40,8 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
         (row) => normalizeLocationName(row.province) === selectedNameNormalized
       );
 
-      // Prioritize "total" over "all" or empty
+      // Total row contains the province parameters
       found = provinceRows.find((row) => normalizeLocationName(row.ward) === "total") ||
-        provinceRows.find((row) => normalizeLocationName(row.ward) === "all") ||
         provinceRows.find((row) => !normalizeLocationName(row.ward)) ||
         null;
     } else {
