@@ -14,9 +14,10 @@ export default function BottomSheet({ isInfoOpened, onToggle, children }: Bottom
       {/* Backdrop */}
       {isInfoOpened && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          className="fixed inset-0 bg-black/50 z-40 md:hidden touch-none"
           onClick={() => onToggle(false)}
         />
+
       )}
 
       {/* Bottom Sheet */}
@@ -37,7 +38,8 @@ export default function BottomSheet({ isInfoOpened, onToggle, children }: Bottom
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto" style={{ maxHeight: "calc(80vh - 4rem)" }}>
+        <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(80vh - 4rem)" }}>
+
           {children}
         </div>
       </div>

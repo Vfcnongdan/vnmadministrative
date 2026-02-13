@@ -119,6 +119,20 @@ export default function Home() {
     setIsOpenInfoPanel(!!selectedLocation);
   }, [selectedLocation]);
 
+  // Handle body scroll lock on mobile
+  useEffect(() => {
+    const isMobile = window.innerWidth < 768;
+    if (isMobile && (isBottomSheetOpen || isMobileInfoOpen)) {
+      document.body.classList.add("no-scroll");
+    } else {
+      document.body.classList.remove("no-scroll");
+    }
+
+    return () => {
+      document.body.classList.remove("no-scroll");
+    };
+  }, [isBottomSheetOpen, isMobileInfoOpen]);
+
   // Extract unique crops
   const availableCrops = Array.from(new Set(sheetData.locations.flatMap(item => item.crops.map(c => c.name)).filter(Boolean))).sort();
 
@@ -255,9 +269,10 @@ export default function Home() {
           {isMobileInfoOpen && selectedLocation && (
             <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0">
               <div
-                className="absolute inset-0 bg-black/50"
+                className="absolute inset-0 bg-black/50 touch-none"
                 onClick={() => setIsMobileInfoOpen(false)}
               />
+
 
               <div className="relative bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl h-[85vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom duration-300">
                 <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">

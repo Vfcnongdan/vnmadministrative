@@ -143,7 +143,8 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
       )}
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto bg-gray-50/30">
+      <div className="flex-1 overflow-y-auto bg-gray-50/30 overscroll-contain">
+
         {activeCrop ? (
           <div className="p-6 space-y-10">
             {/* Active Crop Summary */}

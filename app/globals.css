@@ -73,3 +73,12 @@ path.leaflet-interactive:active,
   outline: none !important;
   -webkit-tap-highlight-color: transparent;
 }
+
+.no-scroll {
+  overflow: hidden;
+  height: 100vh;
+}
+
+.overscroll-contain {
+  overscroll-behavior: contain;
+}

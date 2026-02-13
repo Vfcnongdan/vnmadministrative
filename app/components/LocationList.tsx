@@ -61,7 +61,8 @@ export default function LocationList({
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300">
+    <div className="flex flex-col h-full overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300 overscroll-contain">
+
       <div className="p-4 border-b sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md">
         <h2 className="text-lg font-bold text-gray-800">Danh sách địa phương</h2>
         <p className="text-xs text-gray-500 mt-1">
