@@ -5,6 +5,7 @@ export function normalizeLocationName(name: string): string {
     if (!name) return "";
 
     return name
+        .trim() // Trim first to avoid space issues with regex
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "") // Remove accents

@@ -31,30 +31,45 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
     const provinceNameNormalized = parentProvince ? normalizeLocationName(parentProvince.name) : "";
 
     let found: ProcessedLocationData | null = null;
-
     if (selectedLocation.type === "province") {
       const provinceRows = sheetData.filter(
         (row) => normalizeLocationName(row.province) === selectedNameNormalized
       );
 
-      // Total row contains specs (Area, Volume, Opp), All row contains solutions (Crops)
-      const totalRow = provinceRows.find((row) => normalizeLocationName(row.ward) === "total");
-      const allRow = provinceRows.find((row) => normalizeLocationName(row.ward) === "all");
+      // 1. Strictly find the Total row for stats (Area, Volume, Opp)
+      const totalRow = provinceRows.find((row) => row.ward === "Total") ||
+        provinceRows.find((row) => {
+          const w = (row.ward || "").toLowerCase().trim();
+          return w === "total" || w.includes("total") || w.includes("tổng cộng") || w.includes("tong cong") || w === "tc" || w === "cong";
+        });
 
       if (totalRow) {
         found = {
           ...totalRow,
-          crops: allRow && allRow.crops.length > 0 ? allRow.crops : totalRow.crops
+          // Force stats from TotalRow only
+          totalArea: totalRow.totalArea,
+          totalVolume: totalRow.totalVolume,
+          opportunity: totalRow.opportunity,
+          // For crops, we still prioritize TotalRow's crops, but empty is okay
+          crops: (totalRow.crops && totalRow.crops.length > 0) ? totalRow.crops : []
         };
-      } else {
-        found = allRow || provinceRows.find(r => !r.ward) || null;
       }
     } else {
+      // Find exact ward match
       found = sheetData.find((row) => {
         const rowProvince = normalizeLocationName(row.province);
         const rowWard = normalizeLocationName(row.ward);
         return rowWard === selectedNameNormalized && rowProvince === provinceNameNormalized;
       }) || null;
+
+      // Fallback: Use "all" row ONLY if specific ward record is not found
+      if (!found) {
+        found = sheetData.find((row) => {
+          const rowProvince = normalizeLocationName(row.province);
+          const rowWard = normalizeLocationName(row.ward);
+          return rowWard === "all" && rowProvince === provinceNameNormalized;
+        }) || null;
+      }
     }
 
     setMatch(found);

@@ -71,9 +71,29 @@ export function parseGoogleSheetResponse(
   }
 
   // Helper to accurately identify if a row is a "Total" summary row
-  const isTotalLabel = (ward: string) => {
-    const wardNorm = normalizeLocationName(ward);
-    return wardNorm === "total";
+  const isTotalLabel = (ward: string, province: string) => {
+    const w = (ward || "").toLowerCase().trim();
+    const p = (province || "").toLowerCase().trim();
+
+    // EXPLICITLY exclude "all" and "xã mới" variations
+    if (w === "all" || w === "xa moi" || w === "xã mới" || w.includes("xã mới")) {
+      return false;
+    }
+
+    // Summary row is either labeled Total, IS the province name, or is empty
+    return !w ||
+      w === "total" ||
+      w.includes("total") ||
+      w.includes("tong cong") ||
+      w.includes("tổng cộng") ||
+      w.includes("tông cộng") ||
+      w.includes("tổng số") ||
+      w.includes("tong so") ||
+      w === p ||
+      w === "tc" ||
+      w === "tc " ||
+      w === "cong" ||
+      w === "cộng";
   };
 
   // Helper to generate a standardized key for indexing and lookup
@@ -81,7 +101,7 @@ export function parseGoogleSheetResponse(
     const provNorm = normalizeLocationName(provinceRaw);
     let wardNorm = normalizeLocationName(wardRaw);
 
-    if (isTotalLabel(wardRaw)) {
+    if (isTotalLabel(wardRaw, provinceRaw)) {
       wardNorm = "total";
     }
 
@@ -126,15 +146,18 @@ export function parseGoogleSheetResponse(
     if (!areaRow || areaRow.length < 2) continue;
 
     const province = (areaRow[0] || "").trim();
-    const ward = (areaRow[1] || "").trim();
+    const wardRaw = (areaRow[1] || "").trim();
 
-    const locKey = getStandardizedKey(province, ward);
+    const isTotal = isTotalLabel(wardRaw, province);
+    const ward = isTotal ? "Total" : wardRaw;
+
+    const locKey = getStandardizedKey(province, wardRaw);
     const currentVolRow = volMap.get(locKey);
     const currentValRow = valMap.get(locKey);
 
     const location: ProcessedLocationData = {
       province,
-      ward: ward,
+      ward,
       totalArea: areaRow[2] || "0",
       opportunity: (currentValRow && currentValRow[2]) || "0",
       totalVolume: (currentVolRow && currentVolRow[2]) || "0",
