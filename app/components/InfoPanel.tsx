@@ -53,6 +53,16 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           // For crops, we still prioritize TotalRow's crops, but empty is okay
           crops: (totalRow.crops && totalRow.crops.length > 0) ? totalRow.crops : []
         };
+      } else {
+        // Default to 0 if province not found in sheet
+        found = {
+          province: selectedLocation.name,
+          ward: "Total",
+          totalArea: "0",
+          totalVolume: "0",
+          opportunity: "0",
+          crops: []
+        };
       }
     } else {
       // Find exact ward match
@@ -62,13 +72,16 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
         return rowWard === selectedNameNormalized && rowProvince === provinceNameNormalized;
       }) || null;
 
-      // Fallback: Use "all" row ONLY if specific ward record is not found
+      // If still not found, treat as 0 values
       if (!found) {
-        found = sheetData.find((row) => {
-          const rowProvince = normalizeLocationName(row.province);
-          const rowWard = normalizeLocationName(row.ward);
-          return rowWard === "all" && rowProvince === provinceNameNormalized;
-        }) || null;
+        found = {
+          province: parentProvince?.name || "",
+          ward: selectedLocation.name,
+          totalArea: "0",
+          totalVolume: "0",
+          opportunity: "0",
+          crops: []
+        };
       }
     }
 
