@@ -32,10 +32,10 @@ export default function Home() {
   useEffect(() => {
     const SHEET_ID = "14hg74J-k4Wlzi3EulkouXfefWzBcuJQ89J70b-0wgAQ";
     const API_KEY = "AIzaSyBhjziOYoLoj76NCoSMAd7GZMww5vK1agc";
-    const RANGE_AREA = "Area!A1:DU1340";
-    const RANGE_VOLUMN = "Volumn!A1:JN1340";
-    const RANGE_VALUE = "Value Market!A1:JL1341";
-    const RANGE_PRODUCTS = "Products!A1:E30";
+    const RANGE_AREA = "Area!A1:DU1700";
+    const RANGE_VOLUMN = "Volumn!A1:JN1700";
+    const RANGE_VALUE = "Value Market!A1:JL1700";
+    const RANGE_PRODUCTS = "Products!A1:E40";
 
     fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&key=${API_KEY}`)
       .then(res => {
