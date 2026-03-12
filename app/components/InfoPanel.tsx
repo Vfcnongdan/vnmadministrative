@@ -120,12 +120,6 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
     <div className="h-full flex flex-col bg-white">
       {/* Header */}
       <div className="p-6 border-b border-gray-100 bg-white sticky top-0 z-20 shadow-sm">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-widest rounded-md mb-3">
-          <span className="w-1.5 h-1.5 bg-blue-600 rounded-full"></span>
-          Thông tin khu vực
-        </div>
-        <h2 className="text-2xl font-black text-gray-900 tracking-tight leading-tight mb-4">{selectedLocation.name}</h2>
-
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-2">
             <div className="flex items-center justify-between bg-emerald-50/40 px-2 py-1.5 rounded-lg border border-emerald-100/50">

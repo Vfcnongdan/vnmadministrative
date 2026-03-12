@@ -61,7 +61,7 @@ export default function LocationList({
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300 overscroll-contain">
+    <div className="flex flex-col md:h-full md:overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300 md:overscroll-contain">
 
       <div className="p-4 border-b sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md">
         <h2 className="text-lg font-bold text-gray-800">Danh sách địa phương</h2>
@@ -70,8 +70,8 @@ export default function LocationList({
         </p>
       </div>
 
-      <div className="divide-y overflow-y-auto">
-        <div>
+      <div className="divide-y">
+        <div className="pb-12">
           {provinces.map((province) => (
             <div key={province.code} className="border-b">
               {/* Province Level */}

@@ -228,12 +228,22 @@ export default function Home() {
         {/* RIGHT: Desktop Info Panel Sidebar */}
         {isOpenInfoPanel && (
           <div className="hidden md:block w-[400px] h-full overflow-hidden border-l border-gray-100 bg-white z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.05)] animate-in slide-in-from-right duration-300 shrink-0">
-            <button
-              onClick={() => setIsOpenInfoPanel(false)}
-              className="p-2.5 bg-gray-50 hover:bg-gray-100 text-gray-500 rounded-full transition-colors"
-            >
-              <CloseIcon />
-            </button>
+            <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">
+              {selectedLocation && (
+                <div>
+                  <h3 className="font-bold text-gray-900 leading-tight">{selectedLocation.name}</h3>
+                  <p className="text-xs text-gray-500 uppercase tracking-wider mt-0.5">
+                    {selectedLocation.type === 'ward' ? 'Xã / Phường' : 'Tỉnh / Thành phố'}
+                  </p>
+                </div>
+              )}
+              <button
+                onClick={() => setIsOpenInfoPanel(false)}
+                className="p-2.5 bg-gray-50 hover:bg-gray-100 text-gray-500 rounded-full transition-colors"
+              >
+                <CloseIcon />
+              </button>
+            </div>
             <InfoPanel
               selectedLocation={selectedLocation}
               sheetData={sheetData.locations}
