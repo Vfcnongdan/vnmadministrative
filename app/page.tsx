@@ -202,7 +202,7 @@ export default function Home() {
               </p>
             )}
           </div>
-          <div className="flex-1 overflow-hidden">
+          <div className="flex-1 flex flex-col overflow-hidden">
             <LocationList
               provinces={provinces}
               selectedLocation={selectedLocation}
@@ -227,7 +227,7 @@ export default function Home() {
 
         {/* RIGHT: Desktop Info Panel Sidebar */}
         {isOpenInfoPanel && (
-          <div className="hidden md:block w-[400px] h-full overflow-hidden border-l border-gray-100 bg-white z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.05)] animate-in slide-in-from-right duration-300 shrink-0">
+          <div className="hidden md:flex md:flex-col w-[400px] h-full overflow-hidden border-l border-gray-100 bg-white z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.05)] animate-in slide-in-from-right duration-300 shrink-0">
             <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">
               {selectedLocation && (
                 <div>
@@ -299,7 +299,7 @@ export default function Home() {
                     <CloseIcon />
                   </button>
                 </div>
-                <div className="flex-1 overflow-hidden">
+                <div className="flex-1 flex flex-col overflow-hidden">
                   <InfoPanel
                     selectedLocation={selectedLocation}
                     sheetData={sheetData.locations}
