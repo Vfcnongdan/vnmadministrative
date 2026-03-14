@@ -17,11 +17,9 @@ export default function HamburgerMenu() {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
     setIsIOS(ios);
 
-    // Check if already installed
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
     setIsStandalone(standalone);
 
-    // Check if user is admin
     fetch("/api/auth/session")
       .then(res => res.json())
       .then(data => {
