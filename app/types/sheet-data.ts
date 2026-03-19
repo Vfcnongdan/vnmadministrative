@@ -38,9 +38,24 @@ export interface ProductInfo {
     price: string;
 }
 
+export interface AgentPoint {
+    id: string;
+    name: string;
+    province: string;
+    ward: string;
+    address: string;
+    lat: number;
+    lng: number;
+    phone: string;
+    info: string;
+    note: string;
+    image: string;
+}
+
 export interface SheetResult {
     locations: ProcessedLocationData[];
     productCatalog: Record<string, ProductInfo>;
+    agents?: AgentPoint[];
 }
 
 export interface SheetData {

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Province, SelectedLocation } from "../types/administrative";
-import { ProcessedLocationData, CropData, StageData, MedicineData, ProductInfo } from "../types/sheet-data";
+import { ProcessedLocationData, CropData, StageData, MedicineData, ProductInfo, AgentPoint } from "../types/sheet-data";
 import { normalizeLocationName } from "../utils/location";
-import { LocationIcon } from "@/public/icon/location";
+import { LocationIcon } from "@/app/components/icons/location";
 import { getGoogleDriveDirectLink } from "../utils/drive";
 import { formatNumber, formatCurrencyLarge } from "../utils/format";
+import { CaretIcon } from "@/app/components/icons/caret";
 
 interface InfoPanelProps {
   selectedLocation: SelectedLocation | null;
@@ -14,11 +15,15 @@ interface InfoPanelProps {
   provinces: Province[];
   productCatalog: Record<string, ProductInfo>;
   selectedCrop: string | null;
+  agents?: AgentPoint[];
+  hoveredAgentId?: string | null;
+  onAgentHover?: (id: string | null) => void;
 }
 
-export default function InfoPanel({ selectedLocation, sheetData, provinces, productCatalog, selectedCrop }: InfoPanelProps) {
+export default function InfoPanel({ selectedLocation, sheetData, provinces, productCatalog, selectedCrop, agents, hoveredAgentId, onAgentHover }: InfoPanelProps) {
   const [match, setMatch] = useState<ProcessedLocationData | null>(null);
   const [activeCropIndex, setActiveCropIndex] = useState(0);
+  const [isAgentsExpanded, setIsAgentsExpanded] = useState(true);
 
   useEffect(() => {
     if (!selectedLocation || !sheetData.length) {
@@ -99,6 +104,9 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
       setActiveCropIndex(0);
     }
   }, [selectedLocation, sheetData, provinces, selectedCrop]);
+
+  // agents prop is already filtered by parent
+  const filteredAgents = agents || [];
 
   if (!selectedLocation) {
     return (
@@ -300,8 +308,42 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
         )}
       </div>
 
+      {/* Sticky Agents Footer */}
+      {filteredAgents && filteredAgents.length > 0 && (
+        <div className="bg-white border-t border-gray-200 flex flex-col shrink-0" style={{ maxHeight: isAgentsExpanded ? '33.333333%' : 'auto' }}>
+          <div
+            className="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between sticky top-0 shadow-sm z-10 cursor-pointer hover:bg-gray-100 transition-colors"
+            onClick={() => setIsAgentsExpanded(!isAgentsExpanded)}
+          >
+            <h4 className="font-bold text-gray-800 text-xs uppercase tracking-wider select-none">Đại lý khu vực ({filteredAgents.length})</h4>
+            <div className="p-1 rounded-md text-gray-500 hover:bg-gray-200 transition-colors">
+              <CaretIcon
+                className={`w-4 h-4 transition-transform duration-300 ${isAgentsExpanded ? 'rotate-180' : ''}`}
+              />
+            </div>
+          </div>
+          {isAgentsExpanded && (
+            <div className="overflow-y-auto px-5 py-3 no-scrollbar">
+              <ol className="list-decimal pl-2 space-y-2 text-[12px]">
+                {filteredAgents.map((agent, idx) => (
+                  <li
+                    key={idx}
+                    className={`transition-all cursor-pointer marker:font-bold ${hoveredAgentId === agent.id ? "text-red-600 font-medium" : "text-gray-700 hover:text-red-500"}`}
+                    onMouseEnter={() => onAgentHover?.(agent.id)}
+                    onMouseLeave={() => onAgentHover?.(null)}
+                  >
+                    <span className="font-bold">{agent.name}:</span> {agent.address}
+                    {agent.phone && ` - ${agent.phone}`}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Footer */}
-      <div className="p-2 bg-gray-50 border-t border-gray-100">
+      <div className="p-2 bg-gray-50 border-t border-gray-100 shrink-0">
         <p className="text-[8px] text-gray-400 text-center font-bold uppercase tracking-widest italic leading-none">
           &copy; 2026 - VFC-Crops map v2.1
         </p>

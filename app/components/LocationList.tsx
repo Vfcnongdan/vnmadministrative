@@ -2,7 +2,7 @@
 
 import { Province, SelectedLocation } from "../types/administrative";
 import { useState, useEffect, useRef } from "react";
-import { ChevronIcon } from "@/public/icon/chevron";
+import { ChevronIcon } from "@/app/components/icons/chevron";
 import { formatNumber } from "../utils/format";
 
 interface LocationListProps {

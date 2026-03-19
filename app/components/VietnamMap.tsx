@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap, useMapEvents, Pane } from "react-leaflet";
+import { MapContainer, TileLayer, LayersControl, GeoJSON, useMap, useMapEvents, Pane, CircleMarker } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { SelectedLocation } from "../types/administrative";
+import { AgentPoint } from "../types/sheet-data";
 
 // Fix for default marker icons
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -253,9 +254,11 @@ interface VietnamMapProps {
   onMapClick: () => void;
   highlightedProvinceCodes?: string[];
   highlightedWardCodes?: string[];
+  agents?: AgentPoint[];
+  hoveredAgentId?: string | null;
 }
 
-export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [], highlightedWardCodes = [] }: VietnamMapProps) {
+export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [], highlightedWardCodes = [], agents = [], hoveredAgentId = null }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
 
   useEffect(() => {
@@ -369,6 +372,32 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
           highlightedProvinceCodes={highlightedProvinceCodes}
           highlightedWardCodes={highlightedWardCodes}
         />
+
+        {/* Agent Points (Red dots) */}
+        <Pane name="agents-pane" style={{ zIndex: 1000 }}>
+          {agents && agents.length > 0 && agents.map((agent, idx) => {
+            const isHovered = hoveredAgentId === agent.id;
+            return (
+              <CircleMarker
+                key={`agent-marker-${agent.id || idx}`}
+                center={[agent.lat, agent.lng]}
+                radius={isHovered ? 8 : 4}
+                color={isHovered ? "#b91c1c" : "#dc2626"}
+                fillColor={isHovered ? "#b91c1c" : "#ef4444"}
+                fillOpacity={isHovered ? 1 : 0.8}
+                weight={isHovered ? 2 : 1}
+                eventHandlers={{
+                  mouseover: (e) => {
+                    if (!hoveredAgentId) {
+                      const layer = e.target;
+                      layer.bringToFront();
+                    }
+                  }
+                }}
+              />
+            );
+          })}
+        </Pane>
       </MapContainer>
     </div>
   );

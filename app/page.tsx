@@ -8,7 +8,7 @@ import BottomSheet from "./components/BottomSheet";
 import InfoPanel from "./components/InfoPanel";
 import CropFilter from "./components/CropFilter";
 import { SheetResult } from "./types/sheet-data";
-import { CloseIcon } from "@/public/icon/close";
+import { CloseIcon } from "@/app/components/icons/close";
 import { normalizeLocationName } from "./utils/location";
 import { parseGoogleSheetResponse } from "./utils/sheet-parser";
 import HamburgerMenu from "./components/HamburgerMenu";
@@ -27,29 +27,32 @@ export default function Home() {
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isOpenInfoPanel, setIsOpenInfoPanel] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState<string | null>(null);
+  const [hoveredAgentId, setHoveredAgentId] = useState<string | null>(null);
 
   // Fetch Sheet Data
   useEffect(() => {
     const SHEET_ID = "14hg74J-k4Wlzi3EulkouXfefWzBcuJQ89J70b-0wgAQ";
     const API_KEY = "AIzaSyBhjziOYoLoj76NCoSMAd7GZMww5vK1agc";
-    const RANGE_AREA = "Area!A1:DU1700";
-    const RANGE_VOLUMN = "Volumn!A1:JN1700";
-    const RANGE_VALUE = "Value Market!A1:JL1700";
-    const RANGE_PRODUCTS = "Products!A1:E40";
+    const RANGE_AREA = "Area!A1:DU3000";
+    const RANGE_VOLUMN = "Volumn!A1:JN3000";
+    const RANGE_VALUE = "Value Market!A1:JL3000";
+    const RANGE_PRODUCTS = "Products!A1:E200";
+    const RANGE_AGENTS = "Agents!A1:Z1000";
 
-    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&key=${API_KEY}`)
+    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&ranges=${RANGE_AGENTS}&key=${API_KEY}`)
       .then(res => {
         if (!res.ok) throw new Error("Auth/Network error");
         return res.json();
       })
       .then(data => {
-        if (data.valueRanges && data.valueRanges.length >= 4) {
+        if (data.valueRanges && data.valueRanges.length >= 5) {
           const areaValues = data.valueRanges[0].values || [];
           const volumnValues = data.valueRanges[1].values || [];
           const valueValues = data.valueRanges[2].values || [];
           const productValues = data.valueRanges[3].values || [];
+          const agentValues = data.valueRanges[4].values || [];
 
-          const processed = parseGoogleSheetResponse(areaValues, volumnValues, valueValues, productValues);
+          const processed = parseGoogleSheetResponse(areaValues, volumnValues, valueValues, productValues, agentValues);
           setSheetData(processed);
         }
       })
@@ -136,6 +139,27 @@ export default function Home() {
   // Extract unique crops
   const availableCrops = Array.from(new Set(sheetData.locations.flatMap(item => item.crops.map(c => c.name)).filter(Boolean))).sort();
 
+  // Filter agents based on selectedLocation using province and ward
+  const filteredAgents = (sheetData.agents || []).filter(agent => {
+    if (!selectedLocation) return false;
+
+    const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
+    const normProv = parentProvince ? normalizeLocationName(parentProvince.name) : normalizeLocationName(selectedLocation.type === 'province' ? selectedLocation.name : "");
+    const agentProv = normalizeLocationName(agent.province);
+
+    if (selectedLocation.type === 'province') {
+      return agentProv === normProv || agentProv.includes(normProv) || normProv.includes(agentProv);
+    } else {
+      const normWard = normalizeLocationName(selectedLocation.name);
+      const agentWard = normalizeLocationName(agent.ward);
+
+      const isProvMatch = agentProv === normProv || agentProv.includes(normProv) || normProv.includes(agentProv);
+      const isWardMatch = agentWard === normWard || agentWard.includes(normWard) || normWard.includes(agentWard);
+
+      return isProvMatch && isWardMatch;
+    }
+  });
+
   // Get province codes that grow selected crops
   const highlightedProvinceCodes = selectedCrop
     ? Array.from(new Set(sheetData.locations
@@ -178,6 +202,7 @@ export default function Home() {
   const handleMapClick = () => {
     setSelectedLocation(null);
     setSelectedCrop(null);
+    setHoveredAgentId(null);
     setIsMobileInfoOpen(false);
     setIsBottomSheetOpen(false);
     setIsOpenInfoPanel(false);
@@ -222,6 +247,8 @@ export default function Home() {
             onMapClick={handleMapClick}
             highlightedProvinceCodes={highlightedProvinceCodes}
             highlightedWardCodes={highlightedWardCodes}
+            agents={filteredAgents}
+            hoveredAgentId={hoveredAgentId}
           />
         </div>
 
@@ -250,6 +277,9 @@ export default function Home() {
               provinces={provinces}
               productCatalog={sheetData.productCatalog}
               selectedCrop={selectedCrop}
+              agents={filteredAgents}
+              hoveredAgentId={hoveredAgentId}
+              onAgentHover={setHoveredAgentId}
             />
           </div>
         )}
@@ -306,6 +336,9 @@ export default function Home() {
                     provinces={provinces}
                     productCatalog={sheetData.productCatalog}
                     selectedCrop={selectedCrop}
+                    agents={filteredAgents}
+                    hoveredAgentId={hoveredAgentId}
+                    onAgentHover={setHoveredAgentId}
                   />
                 </div>
               </div>

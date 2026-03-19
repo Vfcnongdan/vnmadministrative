@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldIcon } from "@/public/icon/shield";
-import { EyeIcon } from "@/public/icon/eye";
-import { EyeOffIcon } from "@/public/icon/eye-off";
-import { LoadingSpinner } from "@/public/icon/spinner";
+import { ShieldIcon } from "@/app/components/icons/shield";
+import { EyeIcon } from "@/app/components/icons/eye";
+import { EyeOffIcon } from "@/app/components/icons/eye-off";
+import { LoadingSpinner } from "@/app/components/icons/spinner";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");

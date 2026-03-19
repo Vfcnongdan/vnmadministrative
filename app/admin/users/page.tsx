@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { UsersIcon } from "@/public/icon/users";
-import { ShieldIcon } from "@/public/icon/shield";
-import { LoadingSpinner } from "@/public/icon/spinner";
+import { UsersIcon } from "@/app/components/icons/users";
+import { ShieldIcon } from "@/app/components/icons/shield";
+import { LoadingSpinner } from "@/app/components/icons/spinner";
 import { User } from "@/app/types/user";
 
 export default function AdminUsersPage() {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { LogoutIcon } from "@/public/icon/logout";
-import { UsersIcon } from "@/public/icon/users";
+import { LogoutIcon } from "@/app/components/icons/logout";
+import { UsersIcon } from "@/app/components/icons/users";
 import Link from "next/link";
 
 export default function HamburgerMenu() {
