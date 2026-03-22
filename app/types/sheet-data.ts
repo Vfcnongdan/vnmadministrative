@@ -40,6 +40,7 @@ export interface ProductInfo {
 
 export interface AgentPoint {
     id: string;
+    customerCode?: string;
     name: string;
     province: string;
     ward: string;
@@ -47,9 +48,12 @@ export interface AgentPoint {
     lat: number;
     lng: number;
     phone: string;
-    info: string;
-    note: string;
-    image: string;
+    salesPerson?: string;
+    taxId?: string;
+    region?: string;
+    info?: string;
+    note?: string;
+    image?: string;
 }
 
 export interface SheetResult {

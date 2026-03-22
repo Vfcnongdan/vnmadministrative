@@ -139,23 +139,26 @@ export default function Home() {
   // Extract unique crops
   const availableCrops = Array.from(new Set(sheetData.locations.flatMap(item => item.crops.map(c => c.name)).filter(Boolean))).sort();
 
-  // Filter agents based on selectedLocation using province and ward
+  // Filter agents based on selectedLocation using province and ward (return all if none selected)
   const filteredAgents = (sheetData.agents || []).filter(agent => {
-    if (!selectedLocation) return false;
+    if (!selectedLocation) return true;
 
-    const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
-    const normProv = parentProvince ? normalizeLocationName(parentProvince.name) : normalizeLocationName(selectedLocation.type === 'province' ? selectedLocation.name : "");
+    const normSelectedName = normalizeLocationName(selectedLocation.name);
     const agentProv = normalizeLocationName(agent.province);
+    const agentWard = normalizeLocationName(agent.ward);
+
+    // Get parent province normalization for ward filtering
+    let normParentProv = "";
+    if (selectedLocation.type === 'ward' && selectedLocation.provinceCode) {
+      const parent = provinces.find(p => p.code === selectedLocation.provinceCode);
+      if (parent) normParentProv = normalizeLocationName(parent.name);
+    }
 
     if (selectedLocation.type === 'province') {
-      return agentProv === normProv || agentProv.includes(normProv) || normProv.includes(agentProv);
+      return agentProv === normSelectedName || agentProv.includes(normSelectedName) || normSelectedName.includes(agentProv);
     } else {
-      const normWard = normalizeLocationName(selectedLocation.name);
-      const agentWard = normalizeLocationName(agent.ward);
-
-      const isProvMatch = agentProv === normProv || agentProv.includes(normProv) || normProv.includes(agentProv);
-      const isWardMatch = agentWard === normWard || agentWard.includes(normWard) || normWard.includes(agentWard);
-
+      const isProvMatch = !normParentProv || agentProv === normParentProv || agentProv.includes(normParentProv);
+      const isWardMatch = agentWard === normSelectedName || agentWard.includes(normSelectedName) || normSelectedName.includes(agentWard);
       return isProvMatch && isWardMatch;
     }
   });
@@ -247,7 +250,7 @@ export default function Home() {
             onMapClick={handleMapClick}
             highlightedProvinceCodes={highlightedProvinceCodes}
             highlightedWardCodes={highlightedWardCodes}
-            agents={filteredAgents}
+            agents={sheetData.agents || []}
             hoveredAgentId={hoveredAgentId}
           />
         </div>

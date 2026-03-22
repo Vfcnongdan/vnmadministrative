@@ -324,7 +324,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           </div>
           {isAgentsExpanded && (
             <div className="overflow-y-auto px-5 py-3 no-scrollbar">
-              <ol className="list-decimal pl-2 space-y-2 text-[12px]">
+              <ol className="list-decimal pl-2 space-y-3 text-[12px]">
                 {filteredAgents.map((agent, idx) => (
                   <li
                     key={idx}
@@ -332,8 +332,29 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                     onMouseEnter={() => onAgentHover?.(agent.id)}
                     onMouseLeave={() => onAgentHover?.(null)}
                   >
-                    <span className="font-bold">{agent.name}:</span> {agent.address}
-                    {agent.phone && ` - ${agent.phone}`}
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold text-[13px]">{agent.name}</span>
+                      <div className="text-[11px] opacity-90 leading-relaxed italic">
+                        {agent.address}
+                        {agent.phone && (
+                          <span className="ml-1 not-italic font-bold text-blue-600">
+                            ({agent.phone})
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 mt-0.5">
+                        {agent.ward && (
+                          <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100/50 font-bold uppercase tracking-tight">
+                            {agent.ward}
+                          </span>
+                        )}
+                        {agent.province && (
+                          <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-100/50 font-bold uppercase tracking-tight">
+                            {agent.province}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </li>
                 ))}
               </ol>

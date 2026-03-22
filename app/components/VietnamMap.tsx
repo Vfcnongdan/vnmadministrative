@@ -237,14 +237,24 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
 
 interface MapEventsProps {
   onMapClick: () => void;
+  onZoomChange: (zoom: number) => void;
 }
 
-function MapEvents({ onMapClick }: MapEventsProps) {
-  useMapEvents({
+function MapEvents({ onMapClick, onZoomChange }: MapEventsProps) {
+  const map = useMapEvents({
     click: () => {
       onMapClick();
+    },
+    zoomend: () => {
+      onZoomChange(map.getZoom());
     }
   });
+
+  // Also set initial zoom
+  useEffect(() => {
+    onZoomChange(map.getZoom());
+  }, [map, onZoomChange]);
+
   return null;
 }
 
@@ -260,6 +270,7 @@ interface VietnamMapProps {
 
 export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClick, highlightedProvinceCodes = [], highlightedWardCodes = [], agents = [], hoveredAgentId = null }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
+  const [currentZoom, setCurrentZoom] = useState(6);
 
   useEffect(() => {
 
@@ -328,7 +339,7 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
       >
 
 
-        <MapEvents onMapClick={onMapClick} />
+        <MapEvents onMapClick={onMapClick} onZoomChange={setCurrentZoom} />
 
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked name="Vệ tinh (Satellite)">
@@ -381,11 +392,11 @@ export default function VietnamMap({ selectedLocation, onFeatureClick, onMapClic
               <CircleMarker
                 key={`agent-marker-${agent.id || idx}`}
                 center={[agent.lat, agent.lng]}
-                radius={isHovered ? 8 : 4}
+                radius={isHovered ? 4 : (currentZoom >= 10 ? 2 : 1)}
                 color={isHovered ? "#b91c1c" : "#dc2626"}
                 fillColor={isHovered ? "#b91c1c" : "#ef4444"}
-                fillOpacity={isHovered ? 1 : 0.8}
-                weight={isHovered ? 2 : 1}
+                fillOpacity={1}
+                weight={isHovered ? 1 : 0.5}
                 eventHandlers={{
                   mouseover: (e) => {
                     if (!hoveredAgentId) {

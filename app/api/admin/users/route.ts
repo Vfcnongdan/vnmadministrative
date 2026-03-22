@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getSession } from "@/app/utils/auth";
 
 const GAS_URL = process.env.GAS_LOGIN_API_URL || "";

@@ -240,30 +240,51 @@ export function parseGoogleSheetResponse(
 
   const agents: AgentPoint[] = [];
   if (agentValues && agentValues.length > 1) {
-    // Header dòng 0: id, name, province, ward, address, gis, sdt, thông tin, ghi chú, hình ảnh
+    // New Header structure: STT, Id, Mã KH, Tên, Điện thoại, Mã Số Thuế, Nhân viên bán hàng, Khu vực, Địa chỉ, Vĩ Độ, Kinh Độ, Tỉnh mới, Xã mới
     for (let i = 1; i < agentValues.length; i++) {
       const row = agentValues[i];
-      if (row && row.length >= 6) {
-        const id = (row[0] || "").trim();
-        const name = (row[1] || "").trim() || "Chưa có tên";
-        const province = (row[2] || "").trim();
-        const ward = (row[3] || "").trim();
-        const address = (row[4] || "").trim();
-        const gisStr = (row[5] || "").trim();
-        const phone = (row[6] || "").trim();
-        const info = (row[7] || "").trim();
-        const note = (row[8] || "").trim();
-        const image = (row[9] || "").trim();
+      if (row && row.length >= 11) {
+        const id = (row[1] || "").trim();
+        const customerCode = (row[2] || "").trim();
+        const name = (row[3] || "").trim() || "Chưa có tên";
+        const phone = (row[4] || "").trim();
+        const address = (row[8] || "").trim();
+        const latStr = (row[9] || "").trim().replace(",", ".");
+        const lngStr = (row[10] || "").trim().replace(",", ".");
 
-        if (gisStr) {
-          const parts = gisStr.split(",");
-          if (parts.length === 2) {
-            const lat = parseFloat(parts[0].trim());
-            const lng = parseFloat(parts[1].trim());
-            if (!isNaN(lat) && !isNaN(lng)) {
-              agents.push({ id, name, province, ward, address, lat, lng, phone, info, note, image });
-            }
-          }
+        const lat = parseFloat(latStr);
+        const lng = parseFloat(lngStr);
+
+        // User defined location: Xã/Tỉnh mới (11) "Xã ...,Tỉnh ..."
+        const locVal = (row[11] || "").trim();
+        let ward = "";
+        let province = "";
+        if (locVal) {
+          const parts = locVal.split(",");
+          if (parts.length >= 1) ward = parts[0].trim();
+          if (parts.length >= 2) province = parts[1].trim();
+        }
+
+        // Handle "khác", "chưa xác định" or empty
+        const invalidTerms = ["khác", "khac", "chưa xác định", "chua xac dinh", "trống", ""];
+        if (invalidTerms.includes(province.toLowerCase())) province = "";
+        if (invalidTerms.includes(ward.toLowerCase())) ward = "";
+
+        if (!isNaN(lat) && !isNaN(lng)) {
+          agents.push({
+            id,
+            customerCode,
+            name,
+            province,
+            ward,
+            address,
+            lat,
+            lng,
+            phone,
+            info: "",
+            note: "",
+            image: ""
+          });
         }
       }
     }
