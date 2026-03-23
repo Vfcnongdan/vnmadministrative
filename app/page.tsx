@@ -155,10 +155,10 @@ export default function Home() {
     }
 
     if (selectedLocation.type === 'province') {
-      return agentProv === normSelectedName || agentProv.includes(normSelectedName) || normSelectedName.includes(agentProv);
+      return agentProv === normSelectedName;
     } else {
-      const isProvMatch = !normParentProv || agentProv === normParentProv || agentProv.includes(normParentProv);
-      const isWardMatch = agentWard === normSelectedName || agentWard.includes(normSelectedName) || normSelectedName.includes(agentWard);
+      const isProvMatch = !normParentProv || agentProv === normParentProv;
+      const isWardMatch = agentWard === normSelectedName;
       return isProvMatch && isWardMatch;
     }
   });
@@ -251,7 +251,9 @@ export default function Home() {
             highlightedProvinceCodes={highlightedProvinceCodes}
             highlightedWardCodes={highlightedWardCodes}
             agents={sheetData.agents || []}
+            provinces={provinces}
             hoveredAgentId={hoveredAgentId}
+            onAgentHover={setHoveredAgentId}
           />
         </div>
 
