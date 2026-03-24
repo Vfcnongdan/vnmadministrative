@@ -37,7 +37,7 @@ export default function Home() {
     const RANGE_VOLUMN = "Volumn!A1:JN3000";
     const RANGE_VALUE = "Value Market!A1:JL3000";
     const RANGE_PRODUCTS = "Products!A1:E200";
-    const RANGE_AGENTS = "Agents!A1:Z1000";
+    const RANGE_AGENTS = "Agents!A1:Z6000";
 
     fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&ranges=${RANGE_AGENTS}&key=${API_KEY}`)
       .then(res => {
