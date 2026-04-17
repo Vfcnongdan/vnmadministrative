@@ -25,24 +25,24 @@ const VIETNAM_BOUNDS: L.LatLngBoundsExpression = [
 ];
 
 const orangeIcon = L.divIcon({
-    html: `<svg width="10" height="13" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  html: `<svg width="10" height="13" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
              <path d="M16 0C10.5 0 6 4.5 6 10C6 17.5 16 32 16 32S26 17.5 26 10C26 4.5 21.5 0 16 0ZM16 14C13.8 14 12 12.2 12 10C12 7.8 13.8 6 16 6C18.2 6 20 7.8 20 10C20 12.2 18.2 14 16 14Z" fill="#f97316" stroke="#fff" stroke-width="2"/>
            </svg>`,
-    className: 'custom-pin',
-    iconSize: [10, 13],
-    iconAnchor: [5, 13],
-    popupAnchor: [0, -13]
-  });
-  
-  const hoveredOrangeIcon = L.divIcon({
-    html: `<svg width="14" height="18" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  className: 'custom-pin',
+  iconSize: [10, 13],
+  iconAnchor: [5, 13],
+  popupAnchor: [0, -13]
+});
+
+const hoveredOrangeIcon = L.divIcon({
+  html: `<svg width="14" height="18" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
              <path d="M16 0C10.5 0 6 4.5 6 10C6 17.5 16 32 16 32S26 17.5 26 10C26 4.5 21.5 0 16 0ZM16 14C13.8 14 12 12.2 12 10C12 7.8 13.8 6 16 6C18.2 6 20 7.8 20 10C20 12.2 18.2 14 16 14Z" fill="#ea580c" stroke="#fff" stroke-width="2"/>
            </svg>`,
-    className: 'custom-pin-hover',
-    iconSize: [14, 18],
-    iconAnchor: [7, 18],
-    popupAnchor: [0, -18]
-  });
+  className: 'custom-pin-hover',
+  iconSize: [14, 18],
+  iconAnchor: [7, 18],
+  popupAnchor: [0, -18]
+});
 
 interface MapControllerProps {
   provinceGeoJson: any;
@@ -292,16 +292,16 @@ interface VietnamMapProps {
   onAgentHover?: (id: string | null) => void;
 }
 
-export default function VietnamMap({ 
-    selectedLocation, 
-    onFeatureClick, 
-    onMapClick, 
-    highlightedProvinceCodes = [], 
-    highlightedWardCodes = [], 
-    agents = [], 
-    provinces = [],
-    hoveredAgentId = null, 
-    onAgentHover 
+export default function VietnamMap({
+  selectedLocation,
+  onFeatureClick,
+  onMapClick,
+  highlightedProvinceCodes = [],
+  highlightedWardCodes = [],
+  agents = [],
+  provinces = [],
+  hoveredAgentId = null,
+  onAgentHover
 }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
   const [currentZoom, setCurrentZoom] = useState(6);
@@ -424,88 +424,88 @@ export default function VietnamMap({
         <Pane name="agents-pane" style={{ zIndex: 1000 }}>
           {agents && agents.length > 0 && agents.map((agent, idx) => {
             const isHovered = hoveredAgentId === agent.id;
-            
+
             // Check if agent is in the selected location (province based)
             let isAgentInFocus = false;
             if (selectedLocation) {
-                const normAgentProv = normalizeLocationName(agent.province);
-                const selectedProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
-                const normSelectedProv = normalizeLocationName(selectedProvince?.name || "");
-                
-                // Keep the whole province active even if a ward is selected
-                isAgentInFocus = normAgentProv === normSelectedProv;
+              const normAgentProv = normalizeLocationName(agent.province);
+              const selectedProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
+              const normSelectedProv = normalizeLocationName(selectedProvince?.name || "");
+
+              // Keep the whole province active even if a ward is selected
+              isAgentInFocus = normAgentProv === normSelectedProv;
             }
 
             const isSelectedMode = !!selectedLocation;
             const isAgentInFocusFinal = isSelectedMode && isAgentInFocus;
-            
+
             if (isAgentInFocusFinal) {
-               return (
-                  <Marker
-                    key={`agent-marker-${agent.id || idx}`}
-                    position={[agent.lat, agent.lng]}
-                    icon={isHovered ? hoveredOrangeIcon : orangeIcon}
-                    zIndexOffset={isHovered ? 1000 : 0}
-                    eventHandlers={{
-                      mouseover: (e) => {
-                         onAgentHover?.(agent.id);
-                         const layer = e.target;
-                         layer.setZIndexOffset(2000);
-                      },
-                      mouseout: (e) => {
-                         onAgentHover?.(null);
-                         const layer = e.target;
-                         layer.setZIndexOffset(0);
-                      }
-                    }}
-                  >
-                     {isHovered && (
-                        <Tooltip 
-                            permanent={true} 
-                            direction="top" 
-                            offset={[0, -13]}
-                            className="agent-tooltip"
-                            interactive={true}
-                            sticky={true}
-                            opacity={1}
-                            pane="tooltips-pane"
-                        >
-                            <div className="p-1 min-w-[200px] max-w-[300px] whitespace-normal break-words z-[5000]">
-                            <div className="font-bold text-red-700 border-b border-gray-100 pb-1 mb-1 text-[13px] leading-tight flex justify-between items-start gap-2">
-                                <span>{agent.name}</span>
-                                <span className="text-[9px] bg-red-50 text-red-500 px-1 rounded border border-red-100 shrink-0 capitalize">Agent</span>
+              return (
+                <Marker
+                  key={`agent-marker-${agent.id || idx}`}
+                  position={[agent.lat, agent.lng]}
+                  icon={isHovered ? hoveredOrangeIcon : orangeIcon}
+                  zIndexOffset={isHovered ? 1000 : 0}
+                  eventHandlers={{
+                    mouseover: (e) => {
+                      onAgentHover?.(agent.id);
+                      const layer = e.target;
+                      layer.setZIndexOffset(2000);
+                    },
+                    mouseout: (e) => {
+                      onAgentHover?.(null);
+                      const layer = e.target;
+                      layer.setZIndexOffset(0);
+                    }
+                  }}
+                >
+                  {isHovered && (
+                    <Tooltip
+                      permanent={true}
+                      direction="top"
+                      offset={[0, -13]}
+                      className="agent-tooltip"
+                      interactive={true}
+                      sticky={true}
+                      opacity={1}
+                      pane="tooltips-pane"
+                    >
+                      <div className="p-1 min-w-[200px] max-w-[300px] whitespace-normal break-words z-[5000]">
+                        <div className="font-bold text-red-700 border-b border-gray-100 pb-1 mb-1 text-[13px] leading-tight flex justify-between items-start gap-2">
+                          <span>{agent.name}</span>
+                          <span className="text-[9px] bg-red-50 text-red-500 px-1 rounded border border-red-100 shrink-0 capitalize">Agent</span>
+                        </div>
+                        <div className="text-[11px] text-gray-600 leading-snug mb-2 font-medium">
+                          {agent.address}
+                        </div>
+                        <div className="grid grid-cols-1 gap-1 pt-1 border-t border-gray-50">
+                          {agent.ward && (
+                            <div className="flex items-center gap-1.5 text-[10px] text-emerald-700 font-semibold italic">
+                              <span className="opacity-50 not-italic">Xã mới:</span> {agent.ward}
                             </div>
-                            <div className="text-[11px] text-gray-600 leading-snug mb-2 font-medium">
-                                {agent.address}
+                          )}
+                          {agent.province && (
+                            <div className="flex items-center gap-1.5 text-[10px] text-blue-700 font-semibold italic">
+                              <span className="opacity-50 not-italic">Tỉnh mới:</span> {agent.province}
                             </div>
-                            <div className="grid grid-cols-1 gap-1 pt-1 border-t border-gray-50">
-                                {agent.ward && (
-                                    <div className="flex items-center gap-1.5 text-[10px] text-emerald-700 font-semibold italic">
-                                    <span className="opacity-50 not-italic">Xã mới:</span> {agent.ward}
-                                    </div>
-                                )}
-                                {agent.province && (
-                                    <div className="flex items-center gap-1.5 text-[10px] text-blue-700 font-semibold italic">
-                                    <span className="opacity-50 not-italic">Tỉnh mới:</span> {agent.province}
-                                    </div>
-                                )}
-                                {agent.phone && (
-                                    <div className="text-[11px] font-bold text-blue-600 flex items-center gap-1.5 mt-1 pt-1 border-t border-gray-50">
-                                    📞 {agent.phone}
-                                    </div>
-                                )}
+                          )}
+                          {agent.phone && (
+                            <div className="text-[11px] font-bold text-blue-600 flex items-center gap-1.5 mt-1 pt-1 border-t border-gray-50">
+                              📞 {agent.phone}
                             </div>
-                            </div>
-                        </Tooltip>
-                     )}
-                  </Marker>
-               );
+                          )}
+                        </div>
+                      </div>
+                    </Tooltip>
+                  )}
+                </Marker>
+              );
             }
 
             // Normal state: Blue dot
             const radius = currentZoom < 8 ? 1 : 2;
             const fillColor = "#1d4ed8";
-            
+
             return (
               <CircleMarker
                 key={`agent-marker-${agent.id || idx}`}

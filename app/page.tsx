@@ -18,11 +18,14 @@ const VietnamMap = dynamic(() => import("./components/VietnamMap"), {
   loading: () => <div className="text-white">Loading Map...</div>,
 });
 
-
 export default function Home() {
   const [provinces, setProvinces] = useState<Province[]>([]);
-  const [selectedLocation, setSelectedLocation] = useState<SelectedLocation | null>(null);
-  const [sheetData, setSheetData] = useState<SheetResult>({ locations: [], productCatalog: {} });
+  const [selectedLocation, setSelectedLocation] =
+    useState<SelectedLocation | null>(null);
+  const [sheetData, setSheetData] = useState<SheetResult>({
+    locations: [],
+    productCatalog: {},
+  });
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isOpenInfoPanel, setIsOpenInfoPanel] = useState(false);
@@ -31,20 +34,22 @@ export default function Home() {
 
   // Fetch Sheet Data
   useEffect(() => {
-    const SHEET_ID = "14hg74J-k4Wlzi3EulkouXfefWzBcuJQ89J70b-0wgAQ";
-    const API_KEY = "AIzaSyBhjziOYoLoj76NCoSMAd7GZMww5vK1agc";
-    const RANGE_AREA = "Area!A1:DU3000";
-    const RANGE_VOLUMN = "Volumn!A1:JN3000";
-    const RANGE_VALUE = "Value Market!A1:JL3000";
+    const SHEET_ID = process.env.NEXT_PUBLIC_SHEET_ID;
+    const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
+    const RANGE_AREA = "Area!A1:DU6000";
+    const RANGE_VOLUMN = "Volumn!A1:JN6000";
+    const RANGE_VALUE = "Value Market!A1:JL6000";
     const RANGE_PRODUCTS = "Products!A1:E200";
     const RANGE_AGENTS = "Agents!A1:Z6000";
 
-    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&ranges=${RANGE_AGENTS}&key=${API_KEY}`)
-      .then(res => {
+    fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${RANGE_AREA}&ranges=${RANGE_VOLUMN}&ranges=${RANGE_VALUE}&ranges=${RANGE_PRODUCTS}&ranges=${RANGE_AGENTS}&key=${API_KEY}`,
+    )
+      .then((res) => {
         if (!res.ok) throw new Error("Auth/Network error");
         return res.json();
       })
-      .then(data => {
+      .then((data) => {
         if (data.valueRanges && data.valueRanges.length >= 5) {
           const areaValues = data.valueRanges[0].values || [];
           const volumnValues = data.valueRanges[1].values || [];
@@ -52,11 +57,17 @@ export default function Home() {
           const productValues = data.valueRanges[3].values || [];
           const agentValues = data.valueRanges[4].values || [];
 
-          const processed = parseGoogleSheetResponse(areaValues, volumnValues, valueValues, productValues, agentValues);
+          const processed = parseGoogleSheetResponse(
+            areaValues,
+            volumnValues,
+            valueValues,
+            productValues,
+            agentValues,
+          );
           setSheetData(processed);
         }
       })
-      .catch(err => console.error("Error loading sheet data:", err));
+      .catch((err) => console.error("Error loading sheet data:", err));
 
     // Register Service Worker for PWA
     if ("serviceWorker" in navigator) {
@@ -80,21 +91,25 @@ export default function Home() {
     fetch("/data/vietnam-administrative.json")
       .then((res) => res.json())
       .then((data) => {
-        const transformedProvinces: Province[] = data.map((province: any) => ({
-          name: province.name,
-          code: String(province.code),
-          danSo: province.danSo,
-          dienTich: province.dienTich,
-          wards: (province.wards || [])
-            .map((ward: any) => ({
-              name: ward.name,
-              code: String(ward.code),
-              provinceCode: String(ward.provinceCode),
-              danSo: ward.danSo,
-              dienTich: ward.dienTich,
-            }))
-            .sort((a: any, b: any) => a.name.localeCompare(b.name, "vi")),
-        })).sort((a: Province, b: Province) => a.name.localeCompare(b.name, "vi"));
+        const transformedProvinces: Province[] = data
+          .map((province: any) => ({
+            name: province.name,
+            code: String(province.code),
+            danSo: province.danSo,
+            dienTich: province.dienTich,
+            wards: (province.wards || [])
+              .map((ward: any) => ({
+                name: ward.name,
+                code: String(ward.code),
+                provinceCode: String(ward.provinceCode),
+                danSo: ward.danSo,
+                dienTich: ward.dienTich,
+              }))
+              .sort((a: any, b: any) => a.name.localeCompare(b.name, "vi")),
+          }))
+          .sort((a: Province, b: Province) =>
+            a.name.localeCompare(b.name, "vi"),
+          );
         setProvinces(transformedProvinces);
       })
       .catch((err) => {
@@ -137,10 +152,16 @@ export default function Home() {
   }, [isBottomSheetOpen, isMobileInfoOpen]);
 
   // Extract unique crops
-  const availableCrops = Array.from(new Set(sheetData.locations.flatMap(item => item.crops.map(c => c.name)).filter(Boolean))).sort();
+  const availableCrops = Array.from(
+    new Set(
+      sheetData.locations
+        .flatMap((item) => item.crops.map((c) => c.name))
+        .filter(Boolean),
+    ),
+  ).sort();
 
   // Filter agents based on selectedLocation using province and ward (return all if none selected)
-  const filteredAgents = (sheetData.agents || []).filter(agent => {
+  const filteredAgents = (sheetData.agents || []).filter((agent) => {
     if (!selectedLocation) return true;
 
     const normSelectedName = normalizeLocationName(selectedLocation.name);
@@ -149,12 +170,14 @@ export default function Home() {
 
     // Get parent province normalization for ward filtering
     let normParentProv = "";
-    if (selectedLocation.type === 'ward' && selectedLocation.provinceCode) {
-      const parent = provinces.find(p => p.code === selectedLocation.provinceCode);
+    if (selectedLocation.type === "ward" && selectedLocation.provinceCode) {
+      const parent = provinces.find(
+        (p) => p.code === selectedLocation.provinceCode,
+      );
       if (parent) normParentProv = normalizeLocationName(parent.name);
     }
 
-    if (selectedLocation.type === 'province') {
+    if (selectedLocation.type === "province") {
       return agentProv === normSelectedName;
     } else {
       const isProvMatch = !normParentProv || agentProv === normParentProv;
@@ -165,41 +188,51 @@ export default function Home() {
 
   // Get province codes that grow selected crops
   const highlightedProvinceCodes = selectedCrop
-    ? Array.from(new Set(sheetData.locations
-      .filter(item => item.crops.some(c => c.name === selectedCrop))
-      .map(item => {
-        const rowProv = normalizeLocationName(item.province || "");
-        const matchingProv = provinces.find(p => normalizeLocationName(p.name) === rowProv);
-        return matchingProv?.code;
-      })
-      .filter(Boolean) as string[]))
+    ? Array.from(
+        new Set(
+          sheetData.locations
+            .filter((item) => item.crops.some((c) => c.name === selectedCrop))
+            .map((item) => {
+              const rowProv = normalizeLocationName(item.province || "");
+              const matchingProv = provinces.find(
+                (p) => normalizeLocationName(p.name) === rowProv,
+              );
+              return matchingProv?.code;
+            })
+            .filter(Boolean) as string[],
+        ),
+      )
     : [];
 
   // Get ward codes in the selected province that grow the selected crop
-  const highlightedWardCodes = (selectedCrop && selectedLocation)
-    ? (() => {
-      const provinceCode = selectedLocation.provinceCode;
-      const province = provinces.find(p => p.code === provinceCode);
-      if (!province) return [];
+  const highlightedWardCodes =
+    selectedCrop && selectedLocation
+      ? (() => {
+          const provinceCode = selectedLocation.provinceCode;
+          const province = provinces.find((p) => p.code === provinceCode);
+          if (!province) return [];
 
-      const provinceNormalized = normalizeLocationName(province.name);
+          const provinceNormalized = normalizeLocationName(province.name);
 
-      return sheetData.locations
-        .filter(item =>
-          normalizeLocationName(item.province) === provinceNormalized &&
-          item.crops.some(c => c.name === selectedCrop)
-        )
-        .map(item => {
-          const wardNormalized = normalizeLocationName(item.ward || "");
-          const matchingWard = province.wards.find(w => normalizeLocationName(w.name) === wardNormalized);
-          return matchingWard?.code;
-        })
-        .filter(Boolean) as string[];
-    })()
-    : [];
+          return sheetData.locations
+            .filter(
+              (item) =>
+                normalizeLocationName(item.province) === provinceNormalized &&
+                item.crops.some((c) => c.name === selectedCrop),
+            )
+            .map((item) => {
+              const wardNormalized = normalizeLocationName(item.ward || "");
+              const matchingWard = province.wards.find(
+                (w) => normalizeLocationName(w.name) === wardNormalized,
+              );
+              return matchingWard?.code;
+            })
+            .filter(Boolean) as string[];
+        })()
+      : [];
 
   const handleCropToggle = (crop: string) => {
-    setSelectedCrop(prev => prev === crop ? null : crop);
+    setSelectedCrop((prev) => (prev === crop ? null : crop));
   };
 
   const handleMapClick = () => {
@@ -217,7 +250,9 @@ export default function Home() {
         {/* LEFT: Desktop Sidebar - Location List */}
         <div className="hidden md:flex md:flex-col w-80 h-full border-r border-gray-100 bg-white z-20  shrink-0">
           <div className="p-4 border-b bg-white">
-            <h3 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Lọc theo cây trồng</h3>
+            <h3 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">
+              Lọc theo cây trồng
+            </h3>
             <CropFilter
               availableCrops={availableCrops}
               selectedCrop={selectedCrop}
@@ -226,7 +261,8 @@ export default function Home() {
             />
             {selectedCrop && (
               <p className="text-[10px] text-blue-500 font-bold mt-3 italic bg-blue-50/50 p-2 rounded-lg border border-blue-100/50">
-                Đang hiển thị {highlightedProvinceCodes.length} tỉnh có trồng cây này
+                Đang hiển thị {highlightedProvinceCodes.length} tỉnh có trồng
+                cây này
               </p>
             )}
           </div>
@@ -263,9 +299,13 @@ export default function Home() {
             <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">
               {selectedLocation && (
                 <div>
-                  <h3 className="font-bold text-gray-900 leading-tight">{selectedLocation.name}</h3>
+                  <h3 className="font-bold text-gray-900 leading-tight">
+                    {selectedLocation.name}
+                  </h3>
                   <p className="text-xs text-gray-500 uppercase tracking-wider mt-0.5">
-                    {selectedLocation.type === 'ward' ? 'Xã / Phường' : 'Tỉnh / Thành phố'}
+                    {selectedLocation.type === "ward"
+                      ? "Xã / Phường"
+                      : "Tỉnh / Thành phố"}
                   </p>
                 </div>
               )}
@@ -291,9 +331,14 @@ export default function Home() {
 
         {/* MOBILE: Bottom Sheet List */}
         <div className="md:hidden">
-          <BottomSheet isInfoOpened={isBottomSheetOpen} onToggle={setIsBottomSheetOpen}>
+          <BottomSheet
+            isInfoOpened={isBottomSheetOpen}
+            onToggle={setIsBottomSheetOpen}
+          >
             <div className="px-4 py-4 border-b bg-gray-50/50">
-              <h3 className="text-xs font-bold text-gray-500 mb-3 uppercase tracking-widest">Lọc cây trồng</h3>
+              <h3 className="text-xs font-bold text-gray-500 mb-3 uppercase tracking-widest">
+                Lọc cây trồng
+              </h3>
               <CropFilter
                 availableCrops={availableCrops}
                 selectedCrop={selectedCrop}
@@ -318,13 +363,16 @@ export default function Home() {
                 onClick={() => setIsMobileInfoOpen(false)}
               />
 
-
               <div className="relative bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl h-[85vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom duration-300">
                 <div className="flex items-center justify-between px-6 py-4 border-b bg-white sticky top-0 z-10">
                   <div>
-                    <h3 className="font-bold text-gray-900 leading-tight">{selectedLocation.name}</h3>
+                    <h3 className="font-bold text-gray-900 leading-tight">
+                      {selectedLocation.name}
+                    </h3>
                     <p className="text-xs text-gray-500 uppercase tracking-wider mt-0.5">
-                      {selectedLocation.type === 'ward' ? 'Xã / Phường' : 'Tỉnh / Thành phố'}
+                      {selectedLocation.type === "ward"
+                        ? "Xã / Phường"
+                        : "Tỉnh / Thành phố"}
                     </p>
                   </div>
                   <button
@@ -354,4 +402,3 @@ export default function Home() {
     </main>
   );
 }
-
