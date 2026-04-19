@@ -442,7 +442,7 @@ export default function VietnamMap({
             if (isAgentInFocusFinal) {
               return (
                 <Marker
-                  key={`agent-marker-${agent.id || idx}`}
+                  key={`agent-marker-${agent.id || idx}-${idx}`}
                   position={[agent.lat, agent.lng]}
                   icon={isHovered ? hoveredOrangeIcon : orangeIcon}
                   zIndexOffset={isHovered ? 1000 : 0}
@@ -508,7 +508,7 @@ export default function VietnamMap({
 
             return (
               <CircleMarker
-                key={`agent-marker-${agent.id || idx}`}
+                key={`agent-marker-${agent.id || idx}-${idx}`}
                 center={[agent.lat, agent.lng]}
                 radius={radius}
                 stroke={false}
