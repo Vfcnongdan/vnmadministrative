@@ -63,17 +63,17 @@ export default function LocationList({
   return (
     <div className="flex flex-col md:h-full md:overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300 md:overscroll-contain">
 
-      <div className="p-4 border-b sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md">
+      <div className="p-4 border-b border-gray-100 sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md">
         <h2 className="text-lg font-bold text-gray-800">Danh sách địa phương</h2>
         <p className="text-xs text-gray-500 mt-1">
           {formatNumber(provinces.length)} tỉnh/thành • {formatNumber(provinces.reduce((sum, p) => sum + p.wards.length, 0))} xã/phường
         </p>
       </div>
 
-      <div className="divide-y">
+      <div className="divide-y divide-gray-100">
         <div className="pb-12">
           {provinces.map((province) => (
-            <div key={province.code} className="border-b">
+            <div key={province.code} className="border-b border-gray-100">
               {/* Province Level */}
               <div
                 ref={(el) => {
