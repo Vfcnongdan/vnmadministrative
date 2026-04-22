@@ -36,9 +36,9 @@ export default function Home() {
   useEffect(() => {
     const SHEET_ID = process.env.NEXT_PUBLIC_SHEET_ID;
     const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
-    const RANGE_AREA = "Area!A1:DU6000";
-    const RANGE_VOLUMN = "Volumn!A1:JN6000";
-    const RANGE_VALUE = "Value Market!A1:JL6000";
+    const RANGE_AREA = "Area!A1:EU6000";
+    const RANGE_VOLUMN = "Volumn!A1:VV6000";
+    const RANGE_VALUE = "Value Market!A1:VV6000";
     const RANGE_PRODUCTS = "Products!A1:E200";
     const RANGE_AGENTS = "Agents!A1:Z6000";
 
