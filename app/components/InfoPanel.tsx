@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Province, SelectedLocation } from "../types/administrative";
-import { ProcessedLocationData, CropData, StageData, MedicineData, ProductInfo, AgentPoint } from "../types/sheet-data";
+import {
+  ProcessedLocationData,
+  CropData,
+  StageData,
+  MedicineData,
+  ProductInfo,
+  AgentPoint,
+} from "../types/sheet-data";
 import { normalizeLocationName } from "../utils/location";
 import { LocationIcon } from "@/app/components/icons/location";
 import { getGoogleDriveDirectLink } from "../utils/drive";
@@ -20,7 +27,16 @@ interface InfoPanelProps {
   onAgentHover?: (id: string | null) => void;
 }
 
-export default function InfoPanel({ selectedLocation, sheetData, provinces, productCatalog, selectedCrop, agents, hoveredAgentId, onAgentHover }: InfoPanelProps) {
+export default function InfoPanel({
+  selectedLocation,
+  sheetData,
+  provinces,
+  productCatalog,
+  selectedCrop,
+  agents,
+  hoveredAgentId,
+  onAgentHover,
+}: InfoPanelProps) {
   const [match, setMatch] = useState<ProcessedLocationData | null>(null);
   const [activeCropIndex, setActiveCropIndex] = useState(0);
   const [isAgentsExpanded, setIsAgentsExpanded] = useState(true);
@@ -32,20 +48,32 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
     }
 
     const selectedNameNormalized = normalizeLocationName(selectedLocation.name);
-    const parentProvince = provinces.find(p => p.code === selectedLocation.provinceCode);
-    const provinceNameNormalized = parentProvince ? normalizeLocationName(parentProvince.name) : "";
+    const parentProvince = provinces.find(
+      (p) => p.code === selectedLocation.provinceCode,
+    );
+    const provinceNameNormalized = parentProvince
+      ? normalizeLocationName(parentProvince.name)
+      : "";
 
     let found: ProcessedLocationData | null = null;
     if (selectedLocation.type === "province") {
       const provinceRows = sheetData.filter(
-        (row) => normalizeLocationName(row.province) === selectedNameNormalized
+        (row) => normalizeLocationName(row.province) === selectedNameNormalized,
       );
 
       // 1. Strictly find the Total row for stats (Area, Volume, Opp)
-      const totalRow = provinceRows.find((row) => row.ward === "Total") ||
+      const totalRow =
+        provinceRows.find((row) => row.ward === "Total") ||
         provinceRows.find((row) => {
           const w = (row.ward || "").toLowerCase().trim();
-          return w === "total" || w.includes("total") || w.includes("tổng cộng") || w.includes("tong cong") || w === "tc" || w === "cong";
+          return (
+            w === "total" ||
+            w.includes("total") ||
+            w.includes("tổng cộng") ||
+            w.includes("tong cong") ||
+            w === "tc" ||
+            w === "cong"
+          );
         });
 
       if (totalRow) {
@@ -56,7 +84,8 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           totalVolume: totalRow.totalVolume,
           opportunity: totalRow.opportunity,
           // For crops, we still prioritize TotalRow's crops, but empty is okay
-          crops: (totalRow.crops && totalRow.crops.length > 0) ? totalRow.crops : []
+          crops:
+            totalRow.crops && totalRow.crops.length > 0 ? totalRow.crops : [],
         };
       } else {
         // Default to 0 if province not found in sheet
@@ -66,16 +95,20 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           totalArea: "0",
           totalVolume: "0",
           opportunity: "0",
-          crops: []
+          crops: [],
         };
       }
     } else {
       // Find exact ward match
-      found = sheetData.find((row) => {
-        const rowProvince = normalizeLocationName(row.province);
-        const rowWard = normalizeLocationName(row.ward);
-        return rowWard === selectedNameNormalized && rowProvince === provinceNameNormalized;
-      }) || null;
+      found =
+        sheetData.find((row) => {
+          const rowProvince = normalizeLocationName(row.province);
+          const rowWard = normalizeLocationName(row.ward);
+          return (
+            rowWard === selectedNameNormalized &&
+            rowProvince === provinceNameNormalized
+          );
+        }) || null;
 
       // If still not found, treat as 0 values
       if (!found) {
@@ -85,7 +118,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           totalArea: "0",
           totalVolume: "0",
           opportunity: "0",
-          crops: []
+          crops: [],
         };
       }
     }
@@ -94,7 +127,7 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
 
     // If there's a selected crop filter, find its index in the location's crops
     if (found && selectedCrop) {
-      const idx = found.crops.findIndex(c => c.name === selectedCrop);
+      const idx = found.crops.findIndex((c) => c.name === selectedCrop);
       if (idx !== -1) {
         setActiveCropIndex(idx);
       } else {
@@ -116,7 +149,10 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
             <LocationIcon className="w-8 h-8" />
           </div>
           <h3 className="text-gray-900 font-semibold">Chưa chọn địa điểm</h3>
-          <p className="text-sm text-gray-500 mt-2 max-w-[240px] mx-auto leading-relaxed">Chọn một tỉnh hoặc xã trên bản đồ để xem dữ liệu nông nghiệp chi tiết.</p>
+          <p className="text-sm text-gray-500 mt-2 max-w-[240px] mx-auto leading-relaxed">
+            Chọn một tỉnh hoặc xã trên bản đồ để xem dữ liệu nông nghiệp chi
+            tiết.
+          </p>
         </div>
       </div>
     );
@@ -131,24 +167,40 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
         <div className="space-y-1">
           <div className="grid grid-cols-2 gap-2">
             <div className="flex items-center justify-between bg-emerald-50/40 px-2 py-1.5 rounded-lg border border-emerald-100/50">
-              <span className="text-[8px] text-emerald-700 font-bold uppercase">Diện tích</span>
+              <span className="text-[8px] text-emerald-700 font-bold uppercase">
+                Diện tích
+              </span>
               <div className="flex items-baseline gap-0.5">
-                <span className="text-[11px] font-black text-emerald-900">{formatNumber(match?.totalArea)}</span>
-                <span className="text-[8px] font-bold text-emerald-500 uppercase">ha</span>
+                <span className="text-[11px] font-black text-emerald-900">
+                  {formatNumber(match?.totalArea)}
+                </span>
+                <span className="text-[8px] font-bold text-emerald-500 uppercase">
+                  ha
+                </span>
               </div>
             </div>
             <div className="flex items-center justify-between bg-orange-50/40 px-2 py-1.5 rounded-lg border border-orange-100/50">
-              <span className="text-[8px] text-orange-700 font-bold uppercase">Volume</span>
+              <span className="text-[8px] text-orange-700 font-bold uppercase">
+                Volume
+              </span>
               <div className="flex items-baseline gap-0.5">
-                <span className="text-[11px] font-black text-orange-900">{formatNumber(match?.totalVolume)}</span>
-                <span className="text-[8px] font-bold text-orange-500 uppercase">l/kg</span>
+                <span className="text-[11px] font-black text-orange-900">
+                  {formatNumber(match?.totalVolume)}
+                </span>
+                <span className="text-[8px] font-bold text-orange-500 uppercase">
+                  l/kg
+                </span>
               </div>
             </div>
           </div>
           <div className="flex items-center justify-between bg-blue-600 px-3 py-1.5 rounded-lg shadow-sm shadow-blue-100">
-            <span className="text-[8px] text-blue-100 font-bold uppercase tracking-wider">Tiềm năng thị trường</span>
+            <span className="text-[8px] text-blue-100 font-bold uppercase tracking-wider">
+              Tiềm năng thị trường
+            </span>
             <span className="text-sm font-black text-white leading-none">
-              {match?.opportunity ? formatCurrencyLarge(match.opportunity) : "---"}
+              {match?.opportunity
+                ? formatCurrencyLarge(match.opportunity)
+                : "---"}
             </span>
           </div>
         </div>
@@ -161,10 +213,11 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
             <button
               key={idx}
               onClick={() => setActiveCropIndex(idx)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all duration-300 ${activeCropIndex === idx
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
-                : "bg-gray-50 text-gray-500 hover:bg-gray-100"
-                }`}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all duration-300 ${
+                activeCropIndex === idx
+                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
+                  : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+              }`}
             >
               {crop.name}
             </button>
@@ -182,15 +235,22 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                 <span className="text-xl">🌱</span> {activeCrop.name}
               </h3>
               <div className="text-right">
-                <span className="text-[9px] text-gray-400 font-bold uppercase">Tổng diện tích</span>
-                <div className="text-xs font-bold text-gray-900">{formatNumber(activeCrop.totalArea)} ha</div>
+                <span className="text-[9px] text-gray-400 font-bold uppercase">
+                  Tổng diện tích
+                </span>
+                <div className="text-xs font-bold text-gray-900">
+                  {formatNumber(activeCrop.totalArea)} ha
+                </div>
               </div>
             </div>
 
             {/* Stages for the active crop */}
             <div className="space-y-8">
               {activeCrop.stages.map((stage: StageData, sIdx: number) => (
-                <div key={sIdx} className="relative pl-4 border-l-2 border-emerald-100/50 space-y-4">
+                <div
+                  key={sIdx}
+                  className="relative pl-4 border-l-2 border-emerald-100/50 space-y-4"
+                >
                   {/* Stage Name Badge */}
                   <div className="absolute -left-[11px] top-[5px] w-5 h-5 bg-emerald-500 rounded-full border-4 border-white shadow-md"></div>
 
@@ -198,10 +258,16 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                     <h4 className="text-base font-black text-gray-900 uppercase tracking-tight">
                       {stage.name || "Giai đoạn chung"}
                     </h4>
-                    <div className="text-right">
-                      <span className="text-[7px] text-gray-400 font-bold uppercase block">Diện tích</span>
-                      <span className="text-[11px] font-bold text-emerald-600">{formatNumber(stage.totalArea)} ha</span>
-                    </div>
+                    {stage.totalArea && stage.totalArea !== "0" && (
+                      <div className="text-right">
+                        <span className="text-[7px] text-gray-400 font-bold uppercase block">
+                          Diện tích
+                        </span>
+                        <span className="text-[11px] font-bold text-emerald-600">
+                          {formatNumber(stage.totalArea)} ha
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Solutions Highlight */}
@@ -224,58 +290,82 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                       Sản phẩm khuyến nghị
                     </h5>
                     <div className="grid grid-cols-1 gap-2">
-                      {stage.medicines.map((med: MedicineData, mIdx: number) => {
-                        const prodInfo = productCatalog[med.name];
-                        const directUrl = getGoogleDriveDirectLink(prodInfo?.image || med.imageUrl);
+                      {stage.medicines.map(
+                        (med: MedicineData, mIdx: number) => {
+                          const prodInfo = productCatalog[med.name];
+                          const directUrl = getGoogleDriveDirectLink(
+                            prodInfo?.image || med.imageUrl,
+                          );
 
-                        return (
-                          <div key={mIdx} className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group overflow-hidden">
-                            <div className="flex">
-                              <div className="w-16 h-16 bg-gray-50 flex-shrink-0 flex items-center justify-center p-1.5 border-r border-gray-50">
-                                {directUrl ? (
-                                  <img
-                                    src={directUrl}
-                                    alt={med.name}
-                                    className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                                    onError={(e) => {
-                                      (e.target as HTMLImageElement).src = "https://placehold.co/80x80?text=Product";
-                                    }}
-                                  />
-                                ) : (
-                                  <div className="text-xl">📦</div>
-                                )}
-                              </div>
-
-                              <div className="flex-1 p-2 flex flex-col justify-between">
-                                <div>
-                                  <div className="text-[11px] font-black text-gray-900 group-hover:text-emerald-600 transition-colors uppercase leading-tight">
-                                    {med.name}
-                                  </div>
-                                  {med.pest && (
-                                    <div className="text-[8px] text-gray-500 font-medium line-clamp-1 italic leading-tight mt-0.5">
-                                      {med.pest}
-                                    </div>
+                          return (
+                            <div
+                              key={mIdx}
+                              className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group overflow-hidden"
+                            >
+                              <div className="flex">
+                                <div className="w-16 h-16 bg-gray-50 flex-shrink-0 flex items-center justify-center p-1.5 border-r border-gray-50">
+                                  {directUrl ? (
+                                    <img
+                                      src={directUrl}
+                                      alt={med.name}
+                                      className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                                      onError={(e) => {
+                                        (e.target as HTMLImageElement).src =
+                                          "https://placehold.co/80x80?text=Product";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="text-xl">📦</div>
                                   )}
-                                  <div className="text-[8px] text-gray-400 font-bold mt-1 flex items-center gap-1">
-                                    Giá: <span className="text-gray-600">{prodInfo?.price && prodInfo.price !== "0" ? `${formatCurrencyLarge(prodInfo.price)}` : "L/H"}</span>
-                                  </div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-1 mt-1 font-bold">
-                                  <div className="flex items-center justify-between bg-orange-50/50 px-1.5 py-0.5 rounded border border-orange-100/40 text-orange-700">
-                                    <span className="text-[7px] uppercase tracking-tighter opacity-70">Vol</span>
-                                    <span className="text-[9px]">{formatNumber(med.volume)}</span>
+                                <div className="flex-1 p-2 flex flex-col justify-between">
+                                  <div>
+                                    <div className="text-[11px] font-black text-gray-900 group-hover:text-emerald-600 transition-colors uppercase leading-tight">
+                                      {med.name}
+                                    </div>
+                                    {med.pest && (
+                                      <div className="text-[8px] text-gray-500 font-medium line-clamp-1 italic leading-tight mt-0.5">
+                                        {med.pest}
+                                      </div>
+                                    )}
+                                    <div className="text-[8px] text-gray-400 font-bold mt-1 flex items-center gap-1">
+                                      Giá:{" "}
+                                      <span className="text-gray-600">
+                                        {prodInfo?.price &&
+                                        prodInfo.price !== "0"
+                                          ? `${formatCurrencyLarge(prodInfo.price)}`
+                                          : "L/H"}
+                                      </span>
+                                    </div>
                                   </div>
-                                  <div className="flex items-center justify-between bg-blue-50/50 px-1.5 py-0.5 rounded border border-blue-100/40 text-blue-700">
-                                    <span className="text-[7px] uppercase tracking-tighter opacity-70">Val</span>
-                                    <span className="text-[9px]">{med.valueMarket ? formatCurrencyLarge(med.valueMarket) : "0"}</span>
+
+                                  <div className="grid grid-cols-2 gap-1 mt-1 font-bold">
+                                    <div className="flex items-center justify-between bg-orange-50/50 px-1.5 py-0.5 rounded border border-orange-100/40 text-orange-700">
+                                      <span className="text-[7px] uppercase tracking-tighter opacity-70">
+                                        Vol
+                                      </span>
+                                      <span className="text-[9px]">
+                                        {formatNumber(med.volume)}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between bg-blue-50/50 px-1.5 py-0.5 rounded border border-blue-100/40 text-blue-700">
+                                      <span className="text-[7px] uppercase tracking-tighter opacity-70">
+                                        Val
+                                      </span>
+                                      <span className="text-[9px]">
+                                        {med.valueMarket
+                                          ? formatCurrencyLarge(med.valueMarket)
+                                          : "0"}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        },
+                      )}
                     </div>
                   </div>
 
@@ -284,11 +374,15 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                     <div className="bg-emerald-900 text-white rounded-xl p-3 shadow-lg shadow-emerald-900/10">
                       <div className="text-[8px] font-black text-emerald-300 uppercase tracking-widest mb-0.5 flex items-center justify-between">
                         <span>Toàn bộ thị trường giai đoạn</span>
-                        <span className="bg-emerald-500 px-1.5 py-0.5 rounded text-white text-[7px]">Hot</span>
+                        <span className="bg-emerald-500 px-1.5 py-0.5 rounded text-white text-[7px]">
+                          Hot
+                        </span>
                       </div>
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-lg font-black">
-                          {stage.opportunity ? formatCurrencyLarge(stage.opportunity) : "---"}
+                          {stage.opportunity
+                            ? formatCurrencyLarge(stage.opportunity)
+                            : "---"}
                         </span>
                       </div>
                     </div>
@@ -299,10 +393,18 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
           </div>
         ) : (
           <div className="py-24 px-8 text-center bg-transparent">
-            <div className="w-24 h-24 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto mb-8 text-5xl grayscale opacity-50">🌾</div>
-            <h4 className="text-gray-900 font-black text-xl mb-3">Chưa có dữ liệu giải pháp</h4>
+            <div className="w-24 h-24 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto mb-8 text-5xl grayscale opacity-50">
+              🌾
+            </div>
+            <h4 className="text-gray-900 font-black text-xl mb-3">
+              Chưa có dữ liệu giải pháp
+            </h4>
             <p className="text-sm text-gray-400 leading-relaxed max-w-[260px] mx-auto">
-              Hệ thống chưa ghi nhận giải pháp cụ thể cho <span className="font-bold text-gray-700">{selectedLocation.name}</span> ở khu vực này.
+              Hệ thống chưa ghi nhận giải pháp cụ thể cho{" "}
+              <span className="font-bold text-gray-700">
+                {selectedLocation.name}
+              </span>{" "}
+              ở khu vực này.
             </p>
           </div>
         )}
@@ -310,15 +412,20 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
 
       {/* Sticky Agents Footer */}
       {filteredAgents && filteredAgents.length > 0 && (
-        <div className="bg-white border-t border-gray-200 flex flex-col shrink-0" style={{ maxHeight: isAgentsExpanded ? '33.333333%' : 'auto' }}>
+        <div
+          className="bg-white border-t border-gray-200 flex flex-col shrink-0"
+          style={{ maxHeight: isAgentsExpanded ? "33.333333%" : "auto" }}
+        >
           <div
             className="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between sticky top-0 shadow-sm z-10 cursor-pointer hover:bg-gray-100 transition-colors"
             onClick={() => setIsAgentsExpanded(!isAgentsExpanded)}
           >
-            <h4 className="font-bold text-gray-800 text-xs uppercase tracking-wider select-none">Đại lý khu vực ({filteredAgents.length})</h4>
+            <h4 className="font-bold text-gray-800 text-xs uppercase tracking-wider select-none">
+              Đại lý khu vực ({filteredAgents.length})
+            </h4>
             <div className="p-1 rounded-md text-gray-500 hover:bg-gray-200 transition-colors">
               <CaretIcon
-                className={`w-4 h-4 transition-transform duration-300 ${isAgentsExpanded ? 'rotate-180' : ''}`}
+                className={`w-4 h-4 transition-transform duration-300 ${isAgentsExpanded ? "rotate-180" : ""}`}
               />
             </div>
           </div>
@@ -333,7 +440,9 @@ export default function InfoPanel({ selectedLocation, sheetData, provinces, prod
                     onMouseLeave={() => onAgentHover?.(null)}
                   >
                     <div className="flex flex-col gap-0.5">
-                      <span className="font-bold text-[13px]">{agent.name}</span>
+                      <span className="font-bold text-[13px]">
+                        {agent.name}
+                      </span>
                       <div className="text-[11px] opacity-90 leading-relaxed italic">
                         {agent.address}
                         {agent.phone && (
