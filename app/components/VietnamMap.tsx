@@ -7,6 +7,7 @@ import L from "leaflet";
 import { SelectedLocation, Province } from "../types/administrative";
 import { normalizeLocationName } from "../utils/location";
 import { AgentPoint } from "../types/sheet-data";
+import { User } from "../types/user";
 
 // Fix for default marker icons
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,15 +45,37 @@ const hoveredOrangeIcon = L.divIcon({
   popupAnchor: [0, -18]
 });
 
+const userIcon = L.divIcon({
+  html: `<div class="relative flex items-center justify-center">
+           <div class="absolute w-5 h-5 bg-yellow-400/40 rounded-full animate-ping"></div>
+           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+             <circle cx="12" cy="7" r="3" stroke="#eab308" stroke-width="2.5" fill="white"/>
+             <path d="M17 21V19C17 17.3431 15.6569 16 14 16H10C8.34315 16 7 17.3431 7 19V21" stroke="#eab308" stroke-width="2.5" stroke-linecap="round"/>
+           </svg>
+         </div>`,
+  className: 'user-marker',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+  popupAnchor: [0, -9]
+});
+
 interface MapControllerProps {
   provinceGeoJson: any;
   selectedLocation: SelectedLocation | null;
   onFeatureClick: (location: SelectedLocation) => void;
   highlightedProvinceCodes?: string[];
   highlightedWardCodes?: string[];
+  focusedUser?: User | null;
 }
 
-function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, highlightedProvinceCodes = [], highlightedWardCodes = [] }: MapControllerProps) {
+function MapController({ 
+  provinceGeoJson, 
+  selectedLocation, 
+  onFeatureClick, 
+  highlightedProvinceCodes = [], 
+  highlightedWardCodes = [],
+  focusedUser = null 
+}: MapControllerProps) {
   const map = useMap();
   const highlightLayerRef = useRef<L.LayerGroup | null>(null);
   const [wardGeoJson, setWardGeoJson] = useState<any>(null);
@@ -137,6 +160,16 @@ function MapController({ provinceGeoJson, selectedLocation, onFeatureClick, high
       });
     }
   }, [selectedLocation, provinceGeoJson, wardGeoJson, map]);
+
+  // Handle focused user
+  useEffect(() => {
+    if (focusedUser && focusedUser.lat && focusedUser.lng) {
+      map.setView([focusedUser.lat, focusedUser.lng], 15, {
+        animate: true,
+        duration: 1
+      });
+    }
+  }, [focusedUser, map]);
 
   // Handle highlighted provinces (from filter)
   useEffect(() => {
@@ -290,6 +323,9 @@ interface VietnamMapProps {
   provinces?: Province[];
   hoveredAgentId?: string | null;
   onAgentHover?: (id: string | null) => void;
+  users?: User[];
+  focusedUser?: User | null;
+  currentUserLocation?: { lat: number; lng: number } | null;
 }
 
 export default function VietnamMap({
@@ -301,7 +337,10 @@ export default function VietnamMap({
   agents = [],
   provinces = [],
   hoveredAgentId = null,
-  onAgentHover
+  onAgentHover,
+  users = [],
+  focusedUser = null,
+  currentUserLocation = null
 }: VietnamMapProps) {
   const [geoJson, setGeoJson] = useState<any>(null);
   const [currentZoom, setCurrentZoom] = useState(6);
@@ -418,6 +457,7 @@ export default function VietnamMap({
           onFeatureClick={onFeatureClick}
           highlightedProvinceCodes={highlightedProvinceCodes}
           highlightedWardCodes={highlightedWardCodes}
+          focusedUser={focusedUser}
         />
 
         {/* Agent Points (Red dots) */}
@@ -516,6 +556,42 @@ export default function VietnamMap({
                 fillOpacity={1}
               />
             );
+          })}
+        </Pane>
+
+        {/* Tracked Users Layer */}
+        <Pane name="users-pane" style={{ zIndex: 1100 }}>
+          {users.map((user, idx) => {
+            if (user.lat && user.lng) {
+              return (
+                <Marker
+                  key={`user-tracking-${user.username}-${idx}`}
+                  position={[user.lat, user.lng]}
+                  icon={userIcon}
+                >
+                  <Tooltip
+                    direction="top"
+                    offset={[0, -12]}
+                    className="user-tooltip"
+                    opacity={1}
+                    sticky={true}
+                  >
+                    <div className="p-1">
+                      <div className="font-bold text-blue-700 text-xs">{user.name || user.username}</div>
+                      <div className="text-[10px] text-gray-500 mb-1">{user.role}</div>
+                      {user.lastActive && (
+                        <div className="flex items-center gap-1 text-[9px] text-emerald-600 font-medium pt-1 border-t border-gray-50">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                          {new Date(user.lastActive).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                          <span className="opacity-70 ml-0.5">{new Date(user.lastActive).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}</span>
+                        </div>
+                      )}
+                    </div>
+                  </Tooltip>
+                </Marker>
+              );
+            }
+            return null;
           })}
         </Pane>
       </MapContainer>

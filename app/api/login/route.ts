@@ -19,7 +19,6 @@ export async function POST(request: NextRequest) {
     // Call Google Apps Script API
     // If no GAS_URL is provided, we simulate or show an error
     if (!GAS_URL) {
-      console.warn("GAS_LOGIN_API_URL is not defined in environment variables");
       // For demonstration purposes, if it's "admin/admin", we let it through if no URL is set
       // (This should be removed in production)
       if (username === "admin" && password === "admin123") {
@@ -71,7 +70,6 @@ export async function POST(request: NextRequest) {
       );
     }
   } catch (error) {
-    console.error("Login error:", error);
     return NextResponse.json(
       { message: "Máy chủ đang bận, vui lòng thử lại sau" },
       { status: 500 }

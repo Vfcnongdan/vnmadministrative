@@ -7,14 +7,14 @@ export async function GET() {
   try {
     const session = await getSession();
 
-    if (!session || session.username !== "admin") {
+    if (!session || (session.role !== "admin" && session.role !== "bgd")) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     if (!GAS_URL) {
       return NextResponse.json({
         success: true,
-        users: [{ username: "admin", name: "Quản trị viên (Demo)" }]
+        users: [{ username: "admin", name: "Quản trị viên (Demo)", role: "admin" }]
       });
     }
 
@@ -22,14 +22,13 @@ export async function GET() {
       method: "POST",
       body: JSON.stringify({
         action: "getUsers",
-        requester: "admin"
+        requester: session.username
       }),
     });
 
     const data = await response.json();
     return NextResponse.json(data);
   } catch (error) {
-    console.error("Fetch users error:", error);
     return NextResponse.json({ message: "Server error" }, { status: 500 });
   }
 }

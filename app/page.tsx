@@ -12,6 +12,7 @@ import { CloseIcon } from "@/app/components/icons/close";
 import { normalizeLocationName } from "./utils/location";
 import { parseGoogleSheetResponse } from "./utils/sheet-parser";
 import HamburgerMenu from "./components/HamburgerMenu";
+import { User } from "./types/user";
 
 const VietnamMap = dynamic(() => import("./components/VietnamMap"), {
   ssr: false,
@@ -31,6 +32,11 @@ export default function Home() {
   const [isOpenInfoPanel, setIsOpenInfoPanel] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState<string | null>(null);
   const [hoveredAgentId, setHoveredAgentId] = useState<string | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [trackingUsernames, setTrackingUsernames] = useState<string[]>([]);
+  const [currentUserLocation, setCurrentUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [currentSession, setCurrentSession] = useState<{ authenticated: boolean; user?: any } | null>(null);
+  const [focusedUser, setFocusedUser] = useState<User | null>(null);
 
   // Fetch Sheet Data
   useEffect(() => {
@@ -67,15 +73,15 @@ export default function Home() {
           setSheetData(processed);
         }
       })
-      .catch((err) => console.error("Error loading sheet data:", err));
+      .catch((err) => { });
 
     // Register Service Worker for PWA
     if ("serviceWorker" in navigator) {
       const registerSW = () => {
         navigator.serviceWorker
           .register("/sw.js")
-          .then((reg) => console.log("SW registered:", reg))
-          .catch((err) => console.error("SW registration failed:", err));
+          .then((reg) => { })
+          .catch((err) => { });
       };
 
       if (document.readyState === "complete") {
@@ -85,6 +91,132 @@ export default function Home() {
       }
     }
   }, []);
+
+  // Request Geolocation Permission on Load
+  useEffect(() => {
+    if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setCurrentUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+        (error) => { },
+        {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 60000,
+        }
+      );
+    }
+  }, []);
+
+  // Fetch Session
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then(res => res.json())
+      .then(data => { setCurrentSession(data) })
+      .catch(err => { });
+  }, []);
+
+  // Fetch Users and Tracking List
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await fetch("/api/admin/users");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success) {
+            setUsers(data.users);
+          }
+        }
+      } catch (err) { }
+    };
+
+    fetchUsers();
+
+    const saved = localStorage.getItem("gps_tracking_users");
+    if (saved) {
+      try {
+        setTrackingUsernames(JSON.parse(saved));
+      } catch (e) { }
+    }
+  }, []);
+
+  // Fetch Latest Positions for Tracked Users
+  useEffect(() => {
+    if ((currentSession?.user?.role !== 'admin' && currentSession?.user?.role !== 'bgd') || trackingUsernames.length === 0) return;
+
+    const fetchPositions = async () => {
+      try {
+        const res = await fetch(`/api/tracking?usernames=${trackingUsernames.join(",")}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.users) {
+            // Merge positions into users state
+            setUsers(prevUsers => prevUsers.map(user => {
+              // Find position in the array returned by GAS
+              const pos = Array.isArray(data.users)
+                ? data.users.find((u: any) => u.username === user.username)
+                : data.users[user.username]; // Fallback if it's an object
+
+              if (pos) {
+                return {
+                  ...user,
+                  lat: pos.lat,
+                  lng: pos.lon || pos.lng,
+                  lastActive: pos.time
+                };
+              }
+              return user;
+            }));
+          }
+        }
+      } catch (err) { }
+    };
+
+    fetchPositions();
+    const intervalId = setInterval(fetchPositions, 2 * 60 * 1000); // Every 2 minutes
+    return () => clearInterval(intervalId);
+  }, [currentSession, trackingUsernames]);
+
+  // Location Tracking Interval (30 minutes)
+  useEffect(() => {
+    if (!currentSession?.user) return;
+    const role = currentSession.user.role;
+    if (role === 'admin' || role === 'bgd') return;
+
+    const reportLocation = async () => {
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              await fetch("/api/tracking", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  lat: position.coords.latitude,
+                  lng: position.coords.longitude,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+            } catch (err) { }
+          },
+          (error) => { },
+          { enableHighAccuracy: false, timeout: 10000 }
+        );
+      }
+    };
+
+    // Initial report
+    reportLocation();
+
+    // Set interval for every 30 minutes
+    const intervalId = setInterval(reportLocation, 30 * 60 * 1000);
+
+    return () => clearInterval(intervalId);
+  }, [currentSession]);
 
   useEffect(() => {
     // Load administrative data
@@ -189,46 +321,46 @@ export default function Home() {
   // Get province codes that grow selected crops
   const highlightedProvinceCodes = selectedCrop
     ? Array.from(
-        new Set(
-          sheetData.locations
-            .filter((item) => item.crops.some((c) => c.name === selectedCrop))
-            .map((item) => {
-              const rowProv = normalizeLocationName(item.province || "");
-              const matchingProv = provinces.find(
-                (p) => normalizeLocationName(p.name) === rowProv,
-              );
-              return matchingProv?.code;
-            })
-            .filter(Boolean) as string[],
-        ),
-      )
+      new Set(
+        sheetData.locations
+          .filter((item) => item.crops.some((c) => c.name === selectedCrop))
+          .map((item) => {
+            const rowProv = normalizeLocationName(item.province || "");
+            const matchingProv = provinces.find(
+              (p) => normalizeLocationName(p.name) === rowProv,
+            );
+            return matchingProv?.code;
+          })
+          .filter(Boolean) as string[],
+      ),
+    )
     : [];
 
   // Get ward codes in the selected province that grow the selected crop
   const highlightedWardCodes =
     selectedCrop && selectedLocation
       ? (() => {
-          const provinceCode = selectedLocation.provinceCode;
-          const province = provinces.find((p) => p.code === provinceCode);
-          if (!province) return [];
+        const provinceCode = selectedLocation.provinceCode;
+        const province = provinces.find((p) => p.code === provinceCode);
+        if (!province) return [];
 
-          const provinceNormalized = normalizeLocationName(province.name);
+        const provinceNormalized = normalizeLocationName(province.name);
 
-          return sheetData.locations
-            .filter(
-              (item) =>
-                normalizeLocationName(item.province) === provinceNormalized &&
-                item.crops.some((c) => c.name === selectedCrop),
-            )
-            .map((item) => {
-              const wardNormalized = normalizeLocationName(item.ward || "");
-              const matchingWard = province.wards.find(
-                (w) => normalizeLocationName(w.name) === wardNormalized,
-              );
-              return matchingWard?.code;
-            })
-            .filter(Boolean) as string[];
-        })()
+        return sheetData.locations
+          .filter(
+            (item) =>
+              normalizeLocationName(item.province) === provinceNormalized &&
+              item.crops.some((c) => c.name === selectedCrop),
+          )
+          .map((item) => {
+            const wardNormalized = normalizeLocationName(item.ward || "");
+            const matchingWard = province.wards.find(
+              (w) => normalizeLocationName(w.name) === wardNormalized,
+            );
+            return matchingWard?.code;
+          })
+          .filter(Boolean) as string[];
+      })()
       : [];
 
   const handleCropToggle = (crop: string) => {
@@ -279,7 +411,10 @@ export default function Home() {
 
         {/* CENTER: Map Container */}
         <div className="flex-1 relative z-10">
-          <HamburgerMenu />
+          <HamburgerMenu 
+            trackedUsers={users.filter(u => trackingUsernames.includes(u.username))}
+            onUserClick={(user) => setFocusedUser(user)}
+          />
           <VietnamMap
             selectedLocation={selectedLocation}
             onFeatureClick={handleFeatureClick}
@@ -290,6 +425,9 @@ export default function Home() {
             provinces={provinces}
             hoveredAgentId={hoveredAgentId}
             onAgentHover={setHoveredAgentId}
+            users={(currentSession?.user?.role === 'admin' || currentSession?.user?.role === 'bgd') ? users.filter(u => trackingUsernames.includes(u.username)) : []}
+            currentUserLocation={(currentSession?.user?.role === 'admin' || currentSession?.user?.role === 'bgd') ? currentUserLocation : null}
+            focusedUser={focusedUser}
           />
         </div>
 

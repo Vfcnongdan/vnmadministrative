@@ -1,5 +1,9 @@
 export interface User {
   username: string;
-  name: string;
+  role: string;
+  name?: string;
   status: string;
+  lat?: number;
+  lng?: number;
+  lastActive?: string;
 }

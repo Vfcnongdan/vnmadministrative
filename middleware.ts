@@ -29,7 +29,8 @@ export async function middleware(request: NextRequest) {
     const { payload } = await jwtVerify(token, SECRET);
 
     // Protect admin routes
-    if (pathname.startsWith("/admin") && payload.username !== "admin") {
+    const role = payload.role as string;
+    if (pathname.startsWith("/admin") && (role !== "admin" && role !== "bgd")) {
       return NextResponse.redirect(new URL("/", request.url));
     }
 
