@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createToken } from "@/app/utils/auth";
 import { cookies } from "next/headers";
+import { redis } from "@/app/utils/redis";
 
 // User should set this in .env.local
 const GAS_URL = process.env.GAS_LOGIN_API_URL || "";
@@ -22,7 +23,10 @@ export async function POST(request: NextRequest) {
       // For demonstration purposes, if it's "admin/admin", we let it through if no URL is set
       // (This should be removed in production)
       if (username === "admin" && password === "admin123") {
-        const token = await createToken({ username });
+        const sessionId = crypto.randomUUID();
+        await redis.set(`session:${username}`, sessionId);
+
+        const token = await createToken({ username, sessionId });
         const cookieStore = await cookies();
         cookieStore.set("auth_token", token, {
           httpOnly: true,
@@ -52,7 +56,10 @@ export async function POST(request: NextRequest) {
     const gasData = await gasResponse.json();
 
     if (gasData.success) {
-      const token = await createToken({ username, ...gasData.user });
+      const sessionId = crypto.randomUUID();
+      await redis.set(`session:${username}`, sessionId);
+
+      const token = await createToken({ username, sessionId, ...gasData.user });
       const cookieStore = await cookies();
       cookieStore.set("auth_token", token, {
         httpOnly: true,

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Province, SelectedLocation } from "./types/administrative";
 import LocationList from "./components/LocationList";
 import BottomSheet from "./components/BottomSheet";
@@ -115,9 +115,42 @@ export default function Home() {
   // Fetch Session
   useEffect(() => {
     fetch("/api/auth/session")
-      .then(res => res.json())
-      .then(data => { setCurrentSession(data) })
+      .then(res => {
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        return res.json();
+      })
+      .then(data => { if (data) setCurrentSession(data) })
       .catch(err => { });
+  }, []);
+
+  // Check Session on Interaction (Throttled)
+  const lastSessionCheck = useRef(Date.now());
+  useEffect(() => {
+    const handleInteraction = () => {
+      const now = Date.now();
+      // Check at most once every 30 seconds
+      if (now - lastSessionCheck.current > 30000) {
+        lastSessionCheck.current = now;
+        fetch("/api/auth/session")
+          .then(res => {
+            if (res.status === 401) {
+              window.location.href = "/login";
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
+    window.addEventListener('click', handleInteraction, { passive: true });
+    window.addEventListener('touchstart', handleInteraction, { passive: true });
+
+    return () => {
+      window.removeEventListener('click', handleInteraction);
+      window.removeEventListener('touchstart', handleInteraction);
+    };
   }, []);
 
   // Fetch Users and Tracking List
