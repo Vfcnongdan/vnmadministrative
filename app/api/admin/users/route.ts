@@ -14,7 +14,9 @@ export async function GET() {
     if (!GAS_URL) {
       return NextResponse.json({
         success: true,
-        users: [{ username: "admin", name: "Quản trị viên (Demo)", role: "admin" }]
+        users: [
+          { username: "admin", name: "Quản trị viên (Demo)", role: "admin" },
+        ],
       });
     }
 
@@ -22,7 +24,7 @@ export async function GET() {
       method: "POST",
       body: JSON.stringify({
         action: "getUsers",
-        requester: session.username
+        requester: session.role,
       }),
     });
 

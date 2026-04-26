@@ -12,9 +12,10 @@ Hệ thống đã được tích hợp trang Login và Middleware để bảo m�
    - **Cột C**: `full_name` (Tùy chọn)
 
 ### Ví dụ dữ liệu:
-| username | hashed_password (của mật khẩu "admin123") | full_name |
-| :--- | :--- | :--- |
-| admin | 240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9 | Quản trị viên |
+
+| username | hashed_password (của mật khẩu "admin123")                        | full_name     |
+| :------- | :--------------------------------------------------------------- | :------------ |
+| admin    | 240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9 | Quản trị viên |
 
 ---
 
@@ -37,47 +38,53 @@ function doPost(e) {
     if (action === "login") {
       return loginUser(username, password);
     }
-    
+
     // Yêu cầu token hoặc mật khẩu quản trị để lấy danh sách user
     if (action === "getUsers") {
-       return listUsers(data.requester);
+      return listUsers(data.requester);
     }
-    
-    return createJsonResponse({ success: false, message: "Hành động không được hỗ trợ" });
-    
+
+    return createJsonResponse({
+      success: false,
+      message: "Hành động không được hỗ trợ",
+    });
   } catch (error) {
     return createJsonResponse({ success: false, message: error.toString() });
   }
 }
 
 function listUsers(requester) {
-  if (requester !== "admin") {
+  if (requester !== "admin" && requester !== "bgd") {
     return createJsonResponse({ success: false, message: "Không có quyền" });
   }
-  
+
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Users");
   var data = sheet.getDataRange().getValues();
   var users = [];
-  
+
   for (var i = 1; i < data.length; i++) {
     users.push({
       username: data[i][0],
-      name: data[i][2] || ""
+      name: data[i][2] || "",
     });
   }
-  
+
   return createJsonResponse({ success: true, users: users });
 }
 
 function loginUser(username, password) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Users");
-  if (!sheet) return createJsonResponse({ success: false, message: "Không tìm thấy sheet 'Users'" });
-  
+  if (!sheet)
+    return createJsonResponse({
+      success: false,
+      message: "Không tìm thấy sheet 'Users'",
+    });
+
   var data = sheet.getDataRange().getValues();
   var hashedPassword = hashSHA256(password);
-  
+
   // Bỏ qua dòng tiêu đề (i=1)
   for (var i = 1; i < data.length; i++) {
     if (data[i][0] === username && data[i][1] === hashedPassword) {
@@ -85,20 +92,26 @@ function loginUser(username, password) {
         success: true,
         user: {
           username: data[i][0],
-          name: data[i][2] || data[i][0]
-        }
+          name: data[i][2] || data[i][0],
+        },
       });
     }
   }
-  
-  return createJsonResponse({ success: false, message: "Sai tên đăng nhập hoặc mật khẩu" });
+
+  return createJsonResponse({
+    success: false,
+    message: "Sai tên đăng nhập hoặc mật khẩu",
+  });
 }
 
 /**
  * Hàm băm SHA-256
  */
 function hashSHA256(input) {
-  var rawHash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input);
+  var rawHash = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    input,
+  );
   var txtHash = "";
   for (var i = 0; i < rawHash.length; i++) {
     var hashVal = rawHash[i];
@@ -110,8 +123,9 @@ function hashSHA256(input) {
 }
 
 function createJsonResponse(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
+    ContentService.MimeType.JSON,
+  );
 }
 
 /**
@@ -153,8 +167,9 @@ JWT_SECRET=TẠO_MỘT_CHUỖI_BẤT_KỲ_DÀI_HƠN_32_KÝ_TỰ
 - Mật khẩu khi gửi từ app lên GAS là HTTPS nên được bảo mật, và GAS sẽ băm SHA-256 trước khi so khớp với dữ liệu trong Sheet.
 
 ### Lưu ý về Cache và Service Worker:
+
 - Ứng dụng sử dụng Service Worker để hỗ trợ PWA. Nếu bạn nhấn Đăng xuất mà không bị đẩy ra trang Login ngay lập tức, có thể do Service Worker đang cache trang chủ.
 - Tôi đã cập nhật Service Worker sang chế độ **Network-First** cho các yêu cầu điều hướng. Nếu vẫn gặp lỗi, hãy thử:
-    1. Mở Chrome DevTools (F12) > Application > Service Workers > Nhấn **Unregister**.
-    2. Hoặc Clear Site Data trong phần Application.
-    3. Đóng tất cả tab và mở lại.
+  1. Mở Chrome DevTools (F12) > Application > Service Workers > Nhấn **Unregister**.
+  2. Hoặc Clear Site Data trong phần Application.
+  3. Đóng tất cả tab và mở lại.
