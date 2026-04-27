@@ -123,6 +123,21 @@ export default function InfoPanel({
       }
     }
 
+    if (found && found.crops) {
+      found.crops = [...found.crops].sort((a, b) => {
+        const numA = parseInt(a.name.match(/^(\d+)/)?.[1] ?? "");
+        const numB = parseInt(b.name.match(/^(\d+)/)?.[1] ?? "");
+
+        const hasA = !isNaN(numA);
+        const hasB = !isNaN(numB);
+
+        if (hasA && hasB) return numA - numB;
+        if (hasA) return -1;
+        if (hasB) return 1;
+        return a.name.localeCompare(b.name, "vi");
+      });
+    }
+
     setMatch(found);
 
     // If there's a selected crop filter, find its index in the location's crops
@@ -159,6 +174,21 @@ export default function InfoPanel({
   }
 
   const activeCrop = match?.crops[activeCropIndex];
+
+  // Calculate total market value for active crop
+  const totalMarketValue =
+    activeCrop?.stages.reduce((acc, stage) => {
+      return (
+        acc +
+        (stage.medicines?.reduce((mAcc, med) => {
+          const val =
+            typeof med.valueMarket === "string"
+              ? parseFloat(med.valueMarket.replace(/[\.\,]/g, "")) || 0
+              : med.valueMarket || 0;
+          return mAcc + val;
+        }, 0) || 0)
+      );
+    }, 0) || 0;
 
   return (
     <div className="flex-1 flex flex-col bg-white min-h-0">
@@ -209,19 +239,24 @@ export default function InfoPanel({
       {/* Crop Tabs */}
       {match && match.crops.length > 1 && (
         <div className="bg-white border-b border-gray-100 px-3 overflow-x-auto no-scrollbar flex items-center gap-2 py-2 sticky top-[header-height] z-10">
-          {match.crops.map((crop, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveCropIndex(idx)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all duration-300 ${
-                activeCropIndex === idx
-                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
-                  : "bg-gray-50 text-gray-500 hover:bg-gray-100"
-              }`}
-            >
-              {crop.name}
-            </button>
-          ))}
+          {match.crops.map((crop, idx) => {
+            const cleanName = crop.name.replace(/^[\d\s\.]+/, "").trim();
+            const displayName =
+              cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+            return (
+              <button
+                key={idx}
+                onClick={() => setActiveCropIndex(idx)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all duration-300 ${
+                  activeCropIndex === idx
+                    ? "bg-emerald-600 text-white shadow-lg shadow-emerald-200"
+                    : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+                }`}
+              >
+                {displayName}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -230,165 +265,195 @@ export default function InfoPanel({
         {activeCrop ? (
           <div className="p-4 space-y-6">
             {/* Active Crop Summary */}
-            <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
-              <h3 className="text-lg font-black text-emerald-800 flex items-center gap-2">
-                <span className="text-xl">🌱</span> {activeCrop.name}
-              </h3>
-              <div className="text-right">
-                <span className="text-[9px] text-gray-400 font-bold uppercase">
-                  Tổng diện tích
-                </span>
-                <div className="text-xs font-bold text-gray-900">
-                  {formatNumber(activeCrop.totalArea)} ha
+            <div className="border-b border-emerald-100 pb-2 space-y-1">
+              <div className="flex items-center justify-between gap-4">
+                <h3 className="text-sm font-black text-emerald-800 flex items-center gap-1.5">
+                  <span className="text-base">🌱</span>{" "}
+                  {(() => {
+                    const clean = activeCrop.name
+                      .replace(/^[\d\s\.]+/, "")
+                      .trim();
+                    return clean.charAt(0).toUpperCase() + clean.slice(1);
+                  })()}
+                </h3>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 text-gray-500">
+                    <span className="text-[10px]" title="Tổng diện tích">
+                      📐
+                    </span>
+                    <span className="text-[10px] font-bold">
+                      {formatNumber(activeCrop.totalArea)} ha
+                    </span>
+                  </div>
+                  {totalMarketValue > 0 && (
+                    <div className="flex items-center gap-1 text-gray-500">
+                      <span className="text-[10px]" title="Tổng giá trị">
+                        💰
+                      </span>
+                      <span className="text-[10px] font-bold">
+                        {formatCurrencyLarge(totalMarketValue)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Stages for the active crop */}
             <div className="space-y-8">
-              {activeCrop.stages.map((stage: StageData, sIdx: number) => (
-                <div
-                  key={sIdx}
-                  className="relative pl-4 border-l-2 border-emerald-100/50 space-y-4"
-                >
-                  {/* Stage Name Badge */}
-                  <div className="absolute -left-[11px] top-[5px] w-5 h-5 bg-emerald-500 rounded-full border-4 border-white shadow-md"></div>
+              {activeCrop.stages
+                .filter(
+                  (stage: StageData) =>
+                    (stage.solution && stage.solution.trim() !== "") ||
+                    (stage.medicines && stage.medicines.length > 0),
+                )
+                .map((stage: StageData, sIdx: number) => (
+                  <div
+                    key={sIdx}
+                    className="relative pl-4 border-l-2 border-emerald-100/50 space-y-4"
+                  >
+                    {/* Stage Name Badge */}
+                    <div className="absolute -left-[11px] top-[5px] w-5 h-5 bg-emerald-500 rounded-full border-4 border-white shadow-md"></div>
 
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-base font-black text-gray-900 uppercase tracking-tight">
-                      {stage.name || "Giai đoạn chung"}
-                    </h4>
-                    {stage.totalArea && stage.totalArea !== "0" && (
-                      <div className="text-right">
-                        <span className="text-[7px] text-gray-400 font-bold uppercase block">
-                          Diện tích
-                        </span>
-                        <span className="text-[11px] font-bold text-emerald-600">
-                          {formatNumber(stage.totalArea)} ha
-                        </span>
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-base font-black text-gray-900 uppercase tracking-tight">
+                        {stage.name || "Giai đoạn chung"}
+                      </h4>
+                      {stage.totalArea && stage.totalArea !== "0" && (
+                        <div className="text-right">
+                          <span className="text-[7px] text-gray-400 font-bold uppercase block">
+                            Diện tích
+                          </span>
+                          <span className="text-[11px] font-bold text-emerald-600">
+                            {formatNumber(stage.totalArea)} ha
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Solutions Highlight */}
+                    {stage.solution && (
+                      <div className="bg-red-50/80 rounded-xl p-3 border border-red-100 shadow-sm">
+                        <h5 className="text-[9px] font-black text-red-700 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+                          Thực trạng & Cần giải pháp
+                        </h5>
+                        <p className="text-[11px] text-gray-800 leading-normal font-medium whitespace-pre-wrap">
+                          {stage.solution}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Products Grid */}
+                    {stage.medicines && stage.medicines.length > 0 && (
+                      <div className="space-y-2">
+                        <h5 className="text-[9px] font-black text-emerald-700 uppercase tracking-widest flex items-center gap-1.5">
+                          <span className="w-1 h-2.5 bg-emerald-400 rounded-full"></span>
+                          Sản phẩm khuyến nghị
+                        </h5>
+                        <div className="grid grid-cols-1 gap-2">
+                          {stage.medicines.map(
+                            (med: MedicineData, mIdx: number) => {
+                              const prodInfo = productCatalog[med.name];
+                              const directUrl = getGoogleDriveDirectLink(
+                                prodInfo?.image || med.imageUrl,
+                              );
+
+                              return (
+                                <div
+                                  key={mIdx}
+                                  className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group overflow-hidden"
+                                >
+                                  <div className="flex">
+                                    <div className="w-16 h-16 bg-gray-50 flex-shrink-0 flex items-center justify-center p-1.5 border-r border-gray-50">
+                                      {directUrl ? (
+                                        <img
+                                          src={directUrl}
+                                          alt={med.name}
+                                          className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                                          onError={(e) => {
+                                            (e.target as HTMLImageElement).src =
+                                              "https://placehold.co/80x80?text=Product";
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className="text-xl">📦</div>
+                                      )}
+                                    </div>
+
+                                    <div className="flex-1 p-2 flex flex-col justify-between">
+                                      <div>
+                                        <div className="text-[11px] font-black text-gray-900 group-hover:text-emerald-600 transition-colors uppercase leading-tight">
+                                          {med.name}
+                                        </div>
+                                        {med.pest && (
+                                          <div className="text-[8px] text-gray-500 font-medium line-clamp-1 italic leading-tight mt-0.5">
+                                            {med.pest}
+                                          </div>
+                                        )}
+                                        <div className="text-[8px] text-gray-400 font-bold mt-1 flex items-center gap-1">
+                                          Giá:{" "}
+                                          <span className="text-gray-600">
+                                            {prodInfo?.price &&
+                                            prodInfo.price !== "0"
+                                              ? `${formatCurrencyLarge(prodInfo.price)}`
+                                              : "L/H"}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <div className="grid grid-cols-2 gap-1 mt-1 font-bold">
+                                        <div className="flex items-center justify-between bg-orange-50/50 px-1.5 py-0.5 rounded border border-orange-100/40 text-orange-700">
+                                          <span className="text-[7px] uppercase tracking-tighter opacity-70">
+                                            Vol
+                                          </span>
+                                          <span className="text-[9px]">
+                                            {formatNumber(med.volume)}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center justify-between bg-blue-50/50 px-1.5 py-0.5 rounded border border-blue-100/40 text-blue-700">
+                                          <span className="text-[7px] uppercase tracking-tighter opacity-70">
+                                            Val
+                                          </span>
+                                          <span className="text-[9px]">
+                                            {med.valueMarket
+                                              ? formatCurrencyLarge(
+                                                  med.valueMarket,
+                                                )
+                                              : "0"}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            },
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Opportunity Summary for Province/Ward if available */}
+                    {stage.opportunity && stage.opportunity !== "0" && (
+                      <div className="bg-emerald-900 text-white rounded-xl p-3 shadow-lg shadow-emerald-900/10">
+                        <div className="text-[8px] font-black text-emerald-300 uppercase tracking-widest mb-0.5 flex items-center justify-between">
+                          <span>Toàn bộ thị trường giai đoạn</span>
+                          <span className="bg-emerald-500 px-1.5 py-0.5 rounded text-white text-[7px]">
+                            Hot
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-lg font-black">
+                            {stage.opportunity
+                              ? formatCurrencyLarge(stage.opportunity)
+                              : "---"}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
-
-                  {/* Solutions Highlight */}
-                  {stage.solution && (
-                    <div className="bg-red-50/80 rounded-xl p-3 border border-red-100 shadow-sm">
-                      <h5 className="text-[9px] font-black text-red-700 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
-                        Thực trạng & Cần giải pháp
-                      </h5>
-                      <p className="text-[11px] text-gray-800 leading-normal font-medium whitespace-pre-wrap">
-                        {stage.solution}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Products Grid */}
-                  <div className="space-y-2">
-                    <h5 className="text-[9px] font-black text-emerald-700 uppercase tracking-widest flex items-center gap-1.5">
-                      <span className="w-1 h-2.5 bg-emerald-400 rounded-full"></span>
-                      Sản phẩm khuyến nghị
-                    </h5>
-                    <div className="grid grid-cols-1 gap-2">
-                      {stage.medicines.map(
-                        (med: MedicineData, mIdx: number) => {
-                          const prodInfo = productCatalog[med.name];
-                          const directUrl = getGoogleDriveDirectLink(
-                            prodInfo?.image || med.imageUrl,
-                          );
-
-                          return (
-                            <div
-                              key={mIdx}
-                              className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 group overflow-hidden"
-                            >
-                              <div className="flex">
-                                <div className="w-16 h-16 bg-gray-50 flex-shrink-0 flex items-center justify-center p-1.5 border-r border-gray-50">
-                                  {directUrl ? (
-                                    <img
-                                      src={directUrl}
-                                      alt={med.name}
-                                      className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                                      onError={(e) => {
-                                        (e.target as HTMLImageElement).src =
-                                          "https://placehold.co/80x80?text=Product";
-                                      }}
-                                    />
-                                  ) : (
-                                    <div className="text-xl">📦</div>
-                                  )}
-                                </div>
-
-                                <div className="flex-1 p-2 flex flex-col justify-between">
-                                  <div>
-                                    <div className="text-[11px] font-black text-gray-900 group-hover:text-emerald-600 transition-colors uppercase leading-tight">
-                                      {med.name}
-                                    </div>
-                                    {med.pest && (
-                                      <div className="text-[8px] text-gray-500 font-medium line-clamp-1 italic leading-tight mt-0.5">
-                                        {med.pest}
-                                      </div>
-                                    )}
-                                    <div className="text-[8px] text-gray-400 font-bold mt-1 flex items-center gap-1">
-                                      Giá:{" "}
-                                      <span className="text-gray-600">
-                                        {prodInfo?.price &&
-                                        prodInfo.price !== "0"
-                                          ? `${formatCurrencyLarge(prodInfo.price)}`
-                                          : "L/H"}
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-2 gap-1 mt-1 font-bold">
-                                    <div className="flex items-center justify-between bg-orange-50/50 px-1.5 py-0.5 rounded border border-orange-100/40 text-orange-700">
-                                      <span className="text-[7px] uppercase tracking-tighter opacity-70">
-                                        Vol
-                                      </span>
-                                      <span className="text-[9px]">
-                                        {formatNumber(med.volume)}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center justify-between bg-blue-50/50 px-1.5 py-0.5 rounded border border-blue-100/40 text-blue-700">
-                                      <span className="text-[7px] uppercase tracking-tighter opacity-70">
-                                        Val
-                                      </span>
-                                      <span className="text-[9px]">
-                                        {med.valueMarket
-                                          ? formatCurrencyLarge(med.valueMarket)
-                                          : "0"}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        },
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Opportunity Summary for Province/Ward if available */}
-                  {stage.opportunity && stage.opportunity !== "0" && (
-                    <div className="bg-emerald-900 text-white rounded-xl p-3 shadow-lg shadow-emerald-900/10">
-                      <div className="text-[8px] font-black text-emerald-300 uppercase tracking-widest mb-0.5 flex items-center justify-between">
-                        <span>Toàn bộ thị trường giai đoạn</span>
-                        <span className="bg-emerald-500 px-1.5 py-0.5 rounded text-white text-[7px]">
-                          Hot
-                        </span>
-                      </div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-black">
-                          {stage.opportunity
-                            ? formatCurrencyLarge(stage.opportunity)
-                            : "---"}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
             </div>
           </div>
         ) : (

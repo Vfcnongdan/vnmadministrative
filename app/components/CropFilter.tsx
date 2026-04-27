@@ -49,7 +49,10 @@ export default function CropFilter({
                         )}
                     </span>
                     <span className={`truncate font-medium ${selectedCrop ? "text-blue-600" : "text-gray-700"}`}>
-                        {selectedCrop ? selectedCrop : "Tất cả cây trồng"}
+                        {selectedCrop ? (() => {
+                            const clean = selectedCrop.replace(/^[\d\s\.]+/, "").trim();
+                            return clean.charAt(0).toUpperCase() + clean.slice(1);
+                        })() : "Tất cả cây trồng"}
                     </span>
                 </div>
                 <ChevronIcon className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isOpen ? "rotate-90" : "rotate-0"}`} />
@@ -75,20 +78,24 @@ export default function CropFilter({
                         >
                             <span className="text-sm">Tất cả cây trồng</span>
                         </div>
-                        {availableCrops.map((crop) => (
-                            <div
-                                key={crop}
-                                onClick={() => { onCropToggle(crop); setIsOpen(false); }}
-                                className={`flex items-center justify-between px-4 py-2.5 hover:bg-blue-50 cursor-pointer transition-colors ${selectedCrop === crop ? "bg-blue-50 text-blue-700 font-bold" : "text-gray-600"}`}
-                            >
-                                <span className="text-sm">
-                                    {crop}
-                                </span>
-                                {selectedCrop === crop && (
-                                    <CheckIcon className="w-4 h-4 text-blue-600" />
-                                )}
-                            </div>
-                        ))}
+                        {availableCrops.map((crop) => {
+                            const cleanName = crop.replace(/^[\d\s\.]+/, "").trim();
+                            const displayName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+                            return (
+                                <div
+                                    key={crop}
+                                    onClick={() => { onCropToggle(crop); setIsOpen(false); }}
+                                    className={`flex-shrink-0 flex items-center justify-between px-4 py-2.5 hover:bg-blue-50 cursor-pointer transition-colors ${selectedCrop === crop ? "bg-blue-50 text-blue-700 font-bold" : "text-gray-600"}`}
+                                >
+                                    <span className="text-sm">
+                                        {displayName}
+                                    </span>
+                                    {selectedCrop === crop && (
+                                        <CheckIcon className="w-4 h-4 text-blue-600" />
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             )}
