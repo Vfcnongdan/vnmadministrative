@@ -45,12 +45,49 @@ export function parseGoogleSheetResponse(
     areaCols.push({ colIndex: i, crop: currentCrop, stage: normalize(areaValues[1][i] || "") });
   }
 
-  // 3. Map Volumn/Value Columns (Headers: Row 0, Row 1, Row 2/3)
-  // We'll use volumnValues as the base for medicine mappings
-  const medCols: { colIndex: number, crop: string, stage: string, medicine: string, solution?: string }[] = [];
+  // 3. Build a lookup for Value Market columns to handle potential column shifts/different headers
+  const valueColLookup = new Map<string, { colIndex: number, solution: string }>();
+  let vCrop = "";
+  let vStage = "";
+  let vSolution = "";
+  
+  if (valueValues && valueValues.length > 3) {
+    // Value Market header rows: 0 (Crop), 1 (Stage), 2 (Solution), 3 (Medicine)
+    for (let i = 3; i < (valueValues[0]?.length || 0); i++) {
+      const cropCell = (valueValues[0][i] || "").trim();
+      if (cropCell && cropCell !== "Cây") vCrop = normalize(cropCell);
+      
+      const stageCell = (valueValues[1][i] || "").trim();
+      if (stageCell && stageCell !== "Giai Đoạn") {
+        vStage = normalize(stageCell);
+        vSolution = ""; // Reset solution on new stage
+      }
+      
+      const solCell = (valueValues[2][i] || "").trim();
+      if (solCell) vSolution = solCell;
+      
+      const medName = (valueValues[3][i] || "").trim();
+      if (medName) {
+        // Key: crop|stage|medicine
+        const key = `${vCrop}|${vStage}|${medName}`.toLowerCase();
+        valueColLookup.set(key, { colIndex: i, solution: vSolution });
+      }
+    }
+  }
+
+  // 4. Map Volumn Columns (Headers: Row 0, Row 1, Row 2)
+  // We'll use volumnValues as the base for medicine mappings and link to valueColLookup
+  const medCols: { 
+    colIndex: number, 
+    crop: string, 
+    stage: string, 
+    medicine: string, 
+    valColIndex?: number, 
+    solution?: string 
+  }[] = [];
   currentCrop = "";
   let currentStage = "";
-  for (let i = 3; i < volumnValues[0]?.length; i++) {
+  for (let i = 3; i < (volumnValues[0]?.length || 0); i++) {
     const cropCell = (volumnValues[0][i] || "").trim();
     if (cropCell && cropCell !== "Cây") currentCrop = normalize(cropCell);
     const stageCell = (volumnValues[1][i] || "").trim();
@@ -58,16 +95,18 @@ export function parseGoogleSheetResponse(
 
     // In Volumn, Row 2 is Medicine
     const medicine = (volumnValues[2][i] || "").trim();
+    if (!medicine || medicine.toLowerCase().includes("tổng") || medicine.toLowerCase() === "total") continue;
 
-    // In Value Market, Row 2 is Solution, Row 3 is Medicine
-    const solution = (valueValues[2] && valueValues[2][i]) ? valueValues[2][i].trim() : "";
+    const lookupKey = `${currentCrop}|${currentStage}|${medicine}`.toLowerCase();
+    const valInfo = valueColLookup.get(lookupKey);
 
     medCols.push({
       colIndex: i,
       crop: currentCrop,
       stage: currentStage,
       medicine,
-      solution
+      valColIndex: valInfo?.colIndex,
+      solution: valInfo?.solution
     });
   }
 
@@ -109,46 +148,32 @@ export function parseGoogleSheetResponse(
     return provNorm + "|" + wardNorm;
   };
 
-  // 4. Index Data Rows
-  // Strategy: Index everything by province|ward
+  // 5. Index Data Rows (remains same)
   const areaMap = new Map<string, any[]>();
   const volMap = new Map<string, any[]>();
   const valMap = new Map<string, any[]>();
 
-  // Index Area
   for (let i = 2; i < areaValues.length; i++) {
     const row = areaValues[i];
-    if (row && row.length >= 2) {
-      areaMap.set(getStandardizedKey(row[0], row[1]), row);
-    }
+    if (row && row.length >= 2) areaMap.set(getStandardizedKey(row[0], row[1]), row);
   }
-
-  // Index Volume
   for (let i = 3; i < volumnValues.length; i++) {
     const row = volumnValues[i];
-    if (row && row.length >= 2) {
-      volMap.set(getStandardizedKey(row[0], row[1]), row);
-    }
+    if (row && row.length >= 2) volMap.set(getStandardizedKey(row[0], row[1]), row);
   }
-
-  // Index Value
   for (let i = 4; i < valueValues.length; i++) {
     const row = valueValues[i];
-    if (row && row.length >= 2) {
-      valMap.set(getStandardizedKey(row[0], row[1]), row);
-    }
+    if (row && row.length >= 2) valMap.set(getStandardizedKey(row[0], row[1]), row);
   }
 
   const locations: ProcessedLocationData[] = [];
 
-  // Start from row 2 (first data row of Area)
   for (let r = 2; r < areaValues.length; r++) {
     const areaRow = areaValues[r];
     if (!areaRow || areaRow.length < 2) continue;
 
     const province = (areaRow[0] || "").trim();
     const wardRaw = (areaRow[1] || "").trim();
-
     const isTotal = isTotalLabel(wardRaw, province);
     const ward = isTotal ? "Total" : wardRaw;
 
@@ -167,7 +192,6 @@ export function parseGoogleSheetResponse(
 
     const cropsMap: Map<string, CropData> = new Map();
 
-    // Add Area data to stages
     areaCols.forEach(col => {
       const val = (areaRow[col.colIndex] || "").trim();
       if (!val || val === "0") return;
@@ -187,10 +211,13 @@ export function parseGoogleSheetResponse(
       }
     });
 
-    // Add Volumn and Value Market data (Medicines)
     medCols.forEach(col => {
       const volVal = (currentVolRow && currentVolRow[col.colIndex] || "").trim();
-      const marketVal = (currentValRow && currentValRow[col.colIndex] || "").trim();
+      
+      let marketVal = "0";
+      if (currentValRow && col.valColIndex !== undefined) {
+        marketVal = (currentValRow[col.valColIndex] || "").trim();
+      }
 
       if ((!volVal || volVal === "0") && (!marketVal || marketVal === "0")) return;
 
@@ -206,10 +233,9 @@ export function parseGoogleSheetResponse(
         crop.stages.push(stage);
       }
 
+      // Solution text for the whole stage (if available in medCols)
       if (col.solution && !stage.solution) {
         stage.solution = col.solution;
-        // Also extract pests from solution text if possible (e.g. "Sâu tơ, bọ nhảy")
-        // The solution text often has pests listed after stage name or in separate lines.
       }
 
       stage.medicines.push({

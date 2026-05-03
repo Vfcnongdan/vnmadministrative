@@ -352,8 +352,26 @@ export default function InfoPanel({
                           Sản phẩm khuyến nghị
                         </h5>
                         <div className="grid grid-cols-1 gap-2">
-                          {stage.medicines.map(
-                            (med: MedicineData, mIdx: number) => {
+                          {[...stage.medicines]
+                            .sort((a, b) => {
+                              const pestA = a.pest || "";
+                              const pestB = b.pest || "";
+
+                              const numA = parseInt(pestA.match(/^(\d+)/)?.[1] || "");
+                              const numB = parseInt(pestB.match(/^(\d+)/)?.[1] || "");
+
+                              const hasA = !isNaN(numA);
+                              const hasB = !isNaN(numB);
+
+                              if (hasA && hasB) {
+                                if (numA !== numB) return numA - numB;
+                                return pestA.localeCompare(pestB, "vi");
+                              }
+                              if (hasA) return -1;
+                              if (hasB) return 1;
+                              return pestA.localeCompare(pestB, "vi");
+                            })
+                            .map((med: MedicineData, mIdx: number) => {
                               const prodInfo = productCatalog[med.name];
                               const directUrl = getGoogleDriveDirectLink(
                                 prodInfo?.image || med.imageUrl,
@@ -388,7 +406,7 @@ export default function InfoPanel({
                                         </div>
                                         {med.pest && (
                                           <div className="text-[8px] text-gray-500 font-medium line-clamp-1 italic leading-tight mt-0.5">
-                                            {med.pest}
+                                            {med.pest.replace(/^[\d\s\.]+/, "").trim()}
                                           </div>
                                         )}
                                         <div className="text-[8px] text-gray-400 font-bold mt-1 flex items-center gap-1">
