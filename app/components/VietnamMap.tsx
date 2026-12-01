@@ -648,8 +648,8 @@ export default function VietnamMap({
         </LayersControl>
 
         <TileLayer
-          attribution="CartoDB"
-          url="https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png"
+          attribution="Esri World Boundaries and Places"
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
           zIndex={100}
         />
 
