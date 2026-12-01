@@ -47,7 +47,8 @@ const VIETNAM_BOUNDS: L.LatLngBoundsExpression = [
 const POLYGON_SMOOTH_FACTOR = 1.5;
 // GeoJSON forwards its options to the Polygon/Polyline it creates; the typings just omit it.
 const SMOOTH_OPTS = { smoothFactor: POLYGON_SMOOTH_FACTOR } as unknown as L.GeoJSONOptions;
-const AGENT_MIN_ZOOM = 8;
+const AGENT_MIN_ZOOM = 5;
+const AGENT_PIN_LIMIT = 500;
 
 const HEATMAP_PALETTE = ["#dcfce7", "#86efac", "#22c55e", "#15803d", "#14532d"];
 
@@ -336,7 +337,27 @@ function WardLayer({ geoJson, geoKey, summaries, metric, onFeatureClick }: WardL
   return null;
 }
 
-// ---------- Agents layer (canvas renderer, lazy HTML tooltips) ----------
+// ---------- Agents layer (SVG pins for <= 500 points, canvas fallback for large sets) ----------
+
+const orangePinIcon = L.divIcon({
+  html: `<svg width="14" height="18" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+           <path d="M16 0C10.5 0 6 4.5 6 10C6 17.5 16 32 16 32S26 17.5 26 10C26 4.5 21.5 0 16 0ZM16 14C13.8 14 12 12.2 12 10C12 7.8 13.8 6 16 6C18.2 6 20 7.8 20 10C20 12.2 18.2 14 16 14Z" fill="#f97316" stroke="#ffffff" stroke-width="2"/>
+         </svg>`,
+  className: "custom-pin",
+  iconSize: [14, 18],
+  iconAnchor: [7, 18],
+  popupAnchor: [0, -18],
+});
+
+const hoveredOrangePinIcon = L.divIcon({
+  html: `<svg width="18" height="23" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+           <path d="M16 0C10.5 0 6 4.5 6 10C6 17.5 16 32 16 32S26 17.5 26 10C26 4.5 21.5 0 16 0ZM16 14C13.8 14 12 12.2 12 10C12 7.8 13.8 6 16 6C18.2 6 20 7.8 20 10C20 12.2 18.2 14 16 14Z" fill="#c2410c" stroke="#ffffff" stroke-width="2.2"/>
+         </svg>`,
+  className: "custom-pin-hover",
+  iconSize: [18, 23],
+  iconAnchor: [9, 23],
+  popupAnchor: [0, -23],
+});
 
 interface AgentLayerProps {
   agents: DbAgentPoint[];
@@ -363,7 +384,8 @@ const AGENT_HOVER_STYLE: L.CircleMarkerOptions = {
 function AgentLayer({ agents, visible, hoveredAgentId, onAgentHover }: AgentLayerProps) {
   const map = useMap();
   const groupRef = useRef<L.LayerGroup | null>(null);
-  const markersRef = useRef(new Map<string, L.CircleMarker>());
+  const markersRef = useRef(new Map<string, L.CircleMarker | L.Marker>());
+  const isPinModeRef = useRef(true);
   const rendererRef = useRef<L.Canvas | null>(null);
   const prevHoverRef = useRef<string | null>(null);
   const hoverCbRef = useRef(onAgentHover);
@@ -372,23 +394,36 @@ function AgentLayer({ agents, visible, hoveredAgentId, onAgentHover }: AgentLaye
   });
 
   useEffect(() => {
-    const pane = ensurePane(map, "agents-pane", 650);
+    const paneName = ensurePane(map, "agents-pane", 650);
+    // Keep pane transparent to pointer events so underlying ward/province polygons remain clickable
+    const paneEl = map.getPane(paneName);
+    if (paneEl) paneEl.style.pointerEvents = "none";
+
     const tooltipPane = ensurePane(map, "tooltips-pane", 2000);
-    if (!rendererRef.current) {
-      rendererRef.current = L.canvas({ padding: 0.5, pane });
+    const usePins = agents.length <= AGENT_PIN_LIMIT;
+    isPinModeRef.current = usePins;
+
+    if (!usePins && !rendererRef.current) {
+      rendererRef.current = L.canvas({ padding: 0.5, pane: paneName });
     }
 
     const group = L.layerGroup();
-    const markers = new Map<string, L.CircleMarker>();
+    const markers = new Map<string, L.CircleMarker | L.Marker>();
     for (const a of agents) {
-      const m = L.circleMarker([a.lat, a.lng], {
-        ...AGENT_STYLE,
-        pane,
-        renderer: rendererRef.current,
-      });
+      const m = usePins
+        ? L.marker([a.lat, a.lng], {
+            icon: orangePinIcon,
+            pane: paneName,
+          })
+        : L.circleMarker([a.lat, a.lng], {
+            ...AGENT_STYLE,
+            pane: paneName,
+            renderer: rendererRef.current!,
+          });
+
       m.bindTooltip(() => agentTooltipHtml(a), {
         direction: "top",
-        offset: [0, -6],
+        offset: usePins ? [0, -18] : [0, -6],
         className: "agent-tooltip",
         opacity: 1,
         pane: tooltipPane,
@@ -418,14 +453,28 @@ function AgentLayer({ agents, visible, hoveredAgentId, onAgentHover }: AgentLaye
   // Only touch the 2 markers whose hover state changed
   useEffect(() => {
     const prev = prevHoverRef.current;
+    const isPin = isPinModeRef.current;
     if (prev && prev !== hoveredAgentId) {
-      markersRef.current.get(prev)?.setStyle(AGENT_STYLE).setRadius(AGENT_STYLE.radius!);
+      const pm = markersRef.current.get(prev);
+      if (pm) {
+        if (isPin && pm instanceof L.Marker) {
+          pm.setIcon(orangePinIcon);
+          pm.setZIndexOffset(0);
+        } else if (!isPin && pm instanceof L.CircleMarker) {
+          pm.setStyle(AGENT_STYLE).setRadius(AGENT_STYLE.radius!);
+        }
+      }
     }
     if (hoveredAgentId) {
       const m = markersRef.current.get(hoveredAgentId);
       if (m) {
-        m.setStyle(AGENT_HOVER_STYLE).setRadius(AGENT_HOVER_STYLE.radius!);
-        m.bringToFront();
+        if (isPin && m instanceof L.Marker) {
+          m.setIcon(hoveredOrangePinIcon);
+          m.setZIndexOffset(2000);
+        } else if (!isPin && m instanceof L.CircleMarker) {
+          m.setStyle(AGENT_HOVER_STYLE).setRadius(AGENT_HOVER_STYLE.radius!);
+          m.bringToFront();
+        }
       }
     }
     prevHoverRef.current = hoveredAgentId;

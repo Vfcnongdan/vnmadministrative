@@ -17,6 +17,7 @@ import InfoPanel from "./components/InfoPanel";
 import CropFilter from "./components/CropFilter";
 import HamburgerMenu from "./components/HamburgerMenu";
 import { CloseIcon } from "@/app/components/icons/close";
+import { ChevronIcon } from "@/app/components/icons/chevron";
 import { User } from "./types/user";
 import { formatCurrencyLarge, formatNumber } from "./utils/format";
 
@@ -28,8 +29,8 @@ const VietnamMap = dynamic(() => import("./components/VietnamMap"), {
 // Stable references so the map does not restyle on every parent re-render
 const EMPTY_PROVINCES: MapSummaryResponse["provinces"] = [];
 const EMPTY_WARDS: ProvinceDetailResponse["wards"] = [];
+const EMPTY_AGENTS: DbAgentPoint[] = [];
 const EMPTY_USERS: User[] = [];
-const noop = () => {};
 
 export default function Home() {
   const [provinces, setProvinces] = useState<Province[]>([]);
@@ -49,13 +50,15 @@ export default function Home() {
   const [summary, setSummary] = useState<MapSummaryResponse | null>(null);
   const [provinceDetail, setProvinceDetail] = useState<ProvinceDetailResponse | null>(null);
   const [wardDetail, setWardDetail] = useState<WardDetailResponse | null>(null);
-  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [loadedDetailKey, setLoadedDetailKey] = useState("");
   const [agents, setAgents] = useState<DbAgentPoint[]>([]);
 
   // UI state
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isOpenInfoPanel, setIsOpenInfoPanel] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isLocationOpen, setIsLocationOpen] = useState(true);
   const [hoveredAgentId, setHoveredAgentId] = useState<string | null>(null);
 
   // Auth & GPS tracking
@@ -106,16 +109,17 @@ export default function Home() {
       .catch(() => {});
   }, [selectedCropId, selectedProductGroup, selectedProductId, selectedMonth]);
 
+  const detailKey = selectedLocation
+    ? `${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`
+    : "";
+  const isDetailLoading = Boolean(detailKey && loadedDetailKey !== detailKey);
+
   // 3. Lazy-load Province or Ward detail when selectedLocation or month/crop changes
   useEffect(() => {
-    if (!selectedLocation) {
-      setProvinceDetail(null);
-      setWardDetail(null);
-      return;
-    }
+    if (!selectedLocation) return;
 
     let cancelled = false;
-    setIsDetailLoading(true);
+    const currentKey = `${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`;
 
     const pQs = new URLSearchParams();
     if (selectedMonth > 0) pQs.set("month", String(selectedMonth));
@@ -140,7 +144,7 @@ export default function Home() {
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setIsDetailLoading(false);
+        if (!cancelled) setLoadedDetailKey(currentKey);
       });
 
     return () => {
@@ -148,12 +152,14 @@ export default function Home() {
     };
   }, [selectedLocation, selectedMonth, selectedCropId]);
 
+  const hasAgentScope = Boolean(selectedLocation || selectedRegion || selectedSalesPerson);
+  const visibleProvinceDetail = selectedLocation ? provinceDetail : null;
+  const visibleWardDetail = selectedLocation ? wardDetail : null;
+  const visibleAgents = hasAgentScope ? agents : EMPTY_AGENTS;
+
   // 4. Fetch Agents C2 for selected location + region/salesPerson filters
   useEffect(() => {
-    if (!selectedLocation && !selectedRegion && !selectedSalesPerson) {
-      setAgents([]);
-      return;
-    }
+    if (!hasAgentScope) return;
     const qs = new URLSearchParams();
     if (selectedLocation?.provinceCode) qs.set("provinceCode", selectedLocation.provinceCode);
     if (selectedLocation?.type === "ward" && selectedLocation.wardCode) {
@@ -168,7 +174,7 @@ export default function Home() {
         if (data?.agents) setAgents(data.agents);
       })
       .catch(() => {});
-  }, [selectedLocation, selectedRegion, selectedSalesPerson]);
+  }, [hasAgentScope, selectedLocation, selectedRegion, selectedSalesPerson]);
 
   // 5. Geolocation permission
   useEffect(() => {
@@ -202,8 +208,9 @@ export default function Home() {
   }, []);
 
   // Throttled session check on interaction
-  const lastSessionCheck = useRef(Date.now());
+  const lastSessionCheck = useRef(0);
   useEffect(() => {
+    lastSessionCheck.current = Date.now();
     const handleInteraction = () => {
       const now = Date.now();
       if (now - lastSessionCheck.current > 30000) {
@@ -297,7 +304,7 @@ export default function Home() {
     setIsBottomSheetOpen(false);
   }, []);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setSelectedCropId("");
     setSelectedProductGroup("");
     setSelectedProductId("");
@@ -305,7 +312,26 @@ export default function Home() {
     setSelectedRegion("");
     setSelectedSalesPerson("");
     setHeatmapMetric("val");
-  };
+  }, []);
+
+  // Click outside Vietnam on the map -> clear selected location + reset all filters
+  const handleMapClickOutside = useCallback(() => {
+    setSelectedLocation(null);
+    setProvinceDetail(null);
+    setWardDetail(null);
+    setIsOpenInfoPanel(false);
+    setIsMobileInfoOpen(false);
+    handleResetFilters();
+  }, [handleResetFilters]);
+
+  const activeFilterCount =
+    (selectedCropId ? 1 : 0) +
+    (selectedProductGroup ? 1 : 0) +
+    (selectedProductId ? 1 : 0) +
+    (selectedMonth > 0 ? 1 : 0) +
+    (selectedRegion ? 1 : 0) +
+    (selectedSalesPerson ? 1 : 0) +
+    (heatmapMetric !== "val" ? 1 : 0);
 
   return (
     <div className="flex flex-col md:flex-row h-screen w-screen overflow-hidden bg-gray-100">
@@ -338,38 +364,71 @@ export default function Home() {
           )}
         </div>
 
-        {/* Filter Panel */}
-        <div className="p-3 border-b border-gray-100 bg-gray-50/70 overflow-y-auto max-h-[48%] shrink-0">
-          <CropFilter
-            crops={filtersMeta?.crops || []}
-            productGroups={filtersMeta?.productGroups || []}
-            products={filtersMeta?.products || []}
-            regions={filtersMeta?.regions || []}
-            salesPersons={filtersMeta?.salesPersons || []}
-            selectedCropId={selectedCropId}
-            selectedProductGroup={selectedProductGroup}
-            selectedProductId={selectedProductId}
-            selectedMonth={selectedMonth}
-            heatmapMetric={heatmapMetric}
-            selectedRegion={selectedRegion}
-            selectedSalesPerson={selectedSalesPerson}
-            onCropChange={setSelectedCropId}
-            onProductGroupChange={setSelectedProductGroup}
-            onProductChange={setSelectedProductId}
-            onMonthChange={setSelectedMonth}
-            onHeatmapMetricChange={setHeatmapMetric}
-            onRegionChange={setSelectedRegion}
-            onSalesPersonChange={setSelectedSalesPerson}
-            onResetAll={handleResetFilters}
-          />
+        {/* Filter Panel (Collapsible, collapsed by default) */}
+        <div
+          className={`border-b border-gray-100 bg-gray-50/70 flex flex-col min-h-0 ${
+            isFilterOpen
+              ? isLocationOpen
+                ? "max-h-[52%] shrink-0"
+                : "flex-1"
+              : "shrink-0"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setIsFilterOpen((v) => !v)}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white hover:bg-gray-50 border-b border-gray-100 text-left shrink-0 cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold text-gray-800">Bộ lọc</span>
+              {activeFilterCount > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                  {activeFilterCount}
+                </span>
+              )}
+            </div>
+            <ChevronIcon
+              className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${
+                isFilterOpen ? "rotate-90" : ""
+              }`}
+            />
+          </button>
+          {isFilterOpen && (
+            <div className="p-3 overflow-y-auto flex-1 min-h-0">
+              <CropFilter
+                crops={filtersMeta?.crops || []}
+                productGroups={filtersMeta?.productGroups || []}
+                products={filtersMeta?.products || []}
+                regions={filtersMeta?.regions || []}
+                salesPersons={filtersMeta?.salesPersons || []}
+                selectedCropId={selectedCropId}
+                selectedProductGroup={selectedProductGroup}
+                selectedProductId={selectedProductId}
+                selectedMonth={selectedMonth}
+                heatmapMetric={heatmapMetric}
+                selectedRegion={selectedRegion}
+                selectedSalesPerson={selectedSalesPerson}
+                onCropChange={setSelectedCropId}
+                onProductGroupChange={setSelectedProductGroup}
+                onProductChange={setSelectedProductId}
+                onMonthChange={setSelectedMonth}
+                onHeatmapMetricChange={setHeatmapMetric}
+                onRegionChange={setSelectedRegion}
+                onSalesPersonChange={setSelectedSalesPerson}
+                onResetAll={handleResetFilters}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Location List */}
-        <div className="flex-1 min-h-0 flex flex-col">
+        {/* Location List (Collapsible, expanded by default) */}
+        <div className={isLocationOpen ? "flex-1 min-h-0 flex flex-col" : "shrink-0 flex flex-col"}>
           <LocationList
             provinces={provinces}
             selectedLocation={selectedLocation}
             onLocationClick={handleSelectLocation}
+            isCollapsed={!isLocationOpen}
+            onToggleCollapse={() => setIsLocationOpen((v) => !v)}
           />
         </div>
       </aside>
@@ -384,11 +443,11 @@ export default function Home() {
         <VietnamMap
           selectedLocation={selectedLocation}
           onFeatureClick={handleSelectLocation}
-          onMapClick={noop}
+          onMapClick={handleMapClickOutside}
           provinceSummaries={summary?.provinces ?? EMPTY_PROVINCES}
-          wardSummaries={provinceDetail?.wards ?? EMPTY_WARDS}
+          wardSummaries={visibleProvinceDetail?.wards ?? EMPTY_WARDS}
           heatmapMetric={heatmapMetric}
-          agents={agents}
+          agents={visibleAgents}
           provinces={provinces}
           hoveredAgentId={hoveredAgentId}
           onAgentHover={setHoveredAgentId}
@@ -430,13 +489,13 @@ export default function Home() {
           </div>
           <InfoPanel
             selectedLocation={selectedLocation}
-            provinceDetail={provinceDetail}
-            wardDetail={wardDetail}
+            provinceDetail={visibleProvinceDetail}
+            wardDetail={visibleWardDetail}
             isLoading={isDetailLoading}
             selectedCropId={selectedCropId}
             selectedMonth={selectedMonth}
             onSelectMonth={setSelectedMonth}
-            agents={agents}
+            agents={visibleAgents}
             hoveredAgentId={hoveredAgentId}
             onAgentHover={setHoveredAgentId}
           />
@@ -498,13 +557,13 @@ export default function Home() {
           </div>
           <InfoPanel
             selectedLocation={selectedLocation}
-            provinceDetail={provinceDetail}
-            wardDetail={wardDetail}
+            provinceDetail={visibleProvinceDetail}
+            wardDetail={visibleWardDetail}
             isLoading={isDetailLoading}
             selectedCropId={selectedCropId}
             selectedMonth={selectedMonth}
             onSelectMonth={setSelectedMonth}
-            agents={agents}
+            agents={visibleAgents}
             hoveredAgentId={hoveredAgentId}
             onAgentHover={setHoveredAgentId}
           />
