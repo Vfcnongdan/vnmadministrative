@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// 1. AUTH, USERS, GPS TRACKING & AUDIT
+// ============================================================
+
+enum UserRole {
+  ADMIN
+  BGD
+  KD
+  MAR
+  CT
+  BRANDING
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  usernameLower      String    @unique @map("username_lower")
+  fullName           String    @default("") @map("full_name")
+  role               UserRole  @default(KD)
+  legacyRole         String?   @map("legacy_role")
+  passwordHash       String    @map("password_hash")
+  passwordAlgo       String    @default("bcrypt") @map("password_algo") // "bcrypt" | "sha256"
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  isActive           Boolean   @default(true) @map("is_active")
+  loginCount         Int       @default(0) @map("login_count")
+  zaloPhone          String?   @map("zalo_phone")
+  lastLoginAt        DateTime? @map("last_login_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  location        UserLocation?
+  watchlistsAdmin TrackingWatchlist[] @relation("WatchlistAdmin")
+  watchedBy       TrackingWatchlist[] @relation("WatchlistTarget")
+  auditLogs       AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model UserLocation {
+  userId     String   @id @map("user_id")
+  lat        Float
+  lng        Float
+  accuracy   Float?
+  clientTs   DateTime @map("client_ts")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_locations")
+}
+
+model TrackingWatchlist {
+  adminUserId   String   @map("admin_user_id")
+  trackedUserId String   @map("tracked_user_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  adminUser   User @relation("WatchlistAdmin", fields: [adminUserId], references: [id], onDelete: Cascade)
+  trackedUser User @relation("WatchlistTarget", fields: [trackedUserId], references: [id], onDelete: Cascade)
+
+  @@id([adminUserId, trackedUserId])
+  @@map("tracking_watchlists")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  username  String
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// 2. SETTINGS & DATASET VERSIONING
+// ============================================================
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+enum DatasetStatus {
+  DRAFT
+  VALIDATED
+  ACTIVE
+  ARCHIVED
+}
+
+model Dataset {
+  id           String        @id @default(cuid())
+  label        String
+  sourceFile   String        @map("source_file")
+  sourceSha256 String?       @map("source_sha256")
+  status       DatasetStatus @default(DRAFT)
+  totals       Json?
+  notes        String?
+  createdBy    String        @default("system") @map("created_by")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  productPrices            ProductPrice[]
+  params                   SamParam[]
+  seasonProfiles           SeasonProfile[]
+  plantingSchedules        PlantingSchedule[]
+  regimenItems             RegimenItem[]
+  landAreas                LandArea[]
+  wardCropStats            WardCropStat[]
+  provinceCropStats        ProvinceCropStat[]
+  provinceCropProductStats ProvinceCropProductStat[]
+  wardRegimenBases         WardRegimenBase[]
+
+  @@index([status])
+  @@map("datasets")
+}
+
+// ============================================================
+// 3. SHARED DIMENSIONS (GEO, CROPS, PRODUCTS, AGENTS)
+// ============================================================
+
+model Province {
+  code     String  @id
+  name     String
+  nameNorm String  @unique @map("name_norm")
+  region   String?
+
+  wards                    Ward[]
+  crosswalks               WardCrosswalk[]
+  agents                   Agent[]
+  landAreas                LandArea[]
+  wardCropStats            WardCropStat[]
+  provinceCropStats        ProvinceCropStat[]
+  provinceCropProductStats ProvinceCropProductStat[]
+  wardRegimenBases         WardRegimenBase[]
+
+  @@map("provinces")
+}
+
+model Ward {
+  code         String  @id
+  provinceCode String  @map("province_code")
+  name         String
+  nameNorm     String  @map("name_norm")
+  population   Int?
+  areaKm2      Float?  @map("area_km2")
+
+  province         Province          @relation(fields: [provinceCode], references: [code], onDelete: Cascade)
+  crosswalks       WardCrosswalk[]
+  agents           Agent[]
+  landAreas        LandArea[]
+  wardCropStats    WardCropStat[]
+  wardRegimenBases WardRegimenBase[]
+
+  @@index([provinceCode, nameNorm])
+  @@map("wards")
+}
+
+model WardCrosswalk {
+  id           String   @id @default(cuid())
+  srcProvince  String   @map("src_province")
+  srcWard      String   @map("src_ward")
+  provinceCode String?  @map("province_code")
+  wardCode     String?  @map("ward_code")
+  method       String   @default("AUTO") // AUTO | MANUAL | UNMATCHED
+  note         String?
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  province Province? @relation(fields: [provinceCode], references: [code], onDelete: SetNull)
+  ward     Ward?     @relation(fields: [wardCode], references: [code], onDelete: SetNull)
+
+  @@unique([srcProvince, srcWard])
+  @@index([method])
+  @@map("ward_crosswalk")
+}
+
+model Crop {
+  id          String  @id @default(cuid())
+  code        String  @unique // VFC-compatible e.g. CAY_LUA_95100
+  label       String  @unique // e.g. "01.Cây Lúa 95-100"
+  masterName  String? @map("master_name")
+  cropGroup   String  @map("crop_group")
+  varietyType String  @default("—") @map("variety_type")
+  isKtcb      Boolean @default(false) @map("is_ktcb")
+  hasRegimen  Boolean @default(true) @map("has_regimen")
+  sortOrder   Int     @default(999) @map("sort_order")
+
+  landAreas                LandArea[]
+  wardCropStats            WardCropStat[]
+  provinceCropStats        ProvinceCropStat[]
+  provinceCropProductStats ProvinceCropProductStat[]
+  wardRegimenBases         WardRegimenBase[]
+
+  @@index([cropGroup])
+  @@map("crops")
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  sku          String?
+  productGroup String   @map("product_group")
+  packaging    String?
+  imageUrl     String?  @map("image_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  prices                   ProductPrice[]
+  regimenItems             RegimenItem[]
+  provinceCropProductStats ProvinceCropProductStat[]
+
+  @@index([productGroup])
+  @@map("products")
+}
+
+model Agent {
+  id           String   @id @default(cuid())
+  customerCode String   @unique @map("customer_code")
+  name         String
+  phone        String?
+  taxCode      String?  @map("tax_code")
+  address      String?
+  region       String?
+  salesPerson  String?  @map("sales_person")
+  lat          Float
+  lng          Float
+  rawLocation  String?  @map("raw_location")
+  provinceCode String?  @map("province_code")
+  wardCode     String?  @map("ward_code")
+  matchMethod  String   @default("AUTO") @map("match_method")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  province Province? @relation(fields: [provinceCode], references: [code], onDelete: SetNull)
+  ward     Ward?     @relation(fields: [wardCode], references: [code], onDelete: SetNull)
+
+  @@index([provinceCode])
+  @@index([wardCode])
+  @@index([region])
+  @@index([salesPerson])
+  @@map("agents")
+}
+
+// ============================================================
+// 4. DATASET-SCOPED INPUTS (FOR SAM ENGINE & ADMIN EDIT)
+// ============================================================
+
+model ProductPrice {
+  id          String @id @default(cuid())
+  datasetId   String @map("dataset_id")
+  productId   String @map("product_id")
+  basePrice   Float  @map("base_price")
+  activePrice Float  @map("active_price")
+  priceFactor Float  @default(1) @map("price_factor")
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, productId])
+  @@map("product_prices")
+}
+
+model SamParam {
+  id          String  @id @default(cuid())
+  datasetId   String  @map("dataset_id")
+  category    String  // CM_FACTOR | ND_PCT | TP_PCT | RAU_CAPHE_CFG
+  key         String
+  value       Float
+  description String?
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, category, key])
+  @@map("params")
+}
+
+model SeasonProfile {
+  id        String  @id @default(cuid())
+  datasetId String  @map("dataset_id")
+  key       String
+  kind      String  // LICH_THANG | SR_HARVEST | SR_STAGE_OFFSET | SR_TO | CF_STAGE | RAU | RICE_FALLBACK
+  label     String?
+  weights   Float[] // 12 weights (T1..T12 or +0..+11)
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, key])
+  @@map("season_profiles")
+}
+
+model PlantingSchedule {
+  id                     String  @id @default(cuid())
+  datasetId              String  @map("dataset_id")
+  scheduleCode           String  @map("schedule_code")
+  regimenCode            String  @map("regimen_code")
+  oldProvince            String  @map("old_province")
+  oldDistrict            String  @map("old_district")
+  region                 String
+  dxProfileKey           String  @default("") @map("dx_profile_key")
+  htProfileKey           String  @default("") @map("ht_profile_key")
+  v3ProfileKey           String  @default("") @map("v3_profile_key")
+  dxAreaInput            Float?  @map("dx_area_input")
+  htAreaInput            Float?  @map("ht_area_input")
+  provinceRiceArea       Float   @default(0) @map("province_rice_area")
+  provinceRiceCultivated Float   @default(0) @map("province_rice_cultivated")
+  dxAreaUsed             Float   @default(0) @map("dx_area_used")
+  htAreaUsed             Float   @default(0) @map("ht_area_used")
+  v3AreaUsed             Float   @default(0) @map("v3_area_used")
+  sow                    Float[] // 12 monthly weights T1..T12
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, scheduleCode])
+  @@map("planting_schedules")
+}
+
+model RegimenItem {
+  id                String  @id @default(cuid())
+  datasetId         String  @map("dataset_id")
+  rowOrder          Int     @map("row_order")
+  regimenCode       String  @map("regimen_code")
+  cropLabel         String  @map("crop_label")
+  cropGroup         String  @map("crop_group")
+  region            String
+  season            String
+  applyChung        Boolean @default(false) @map("apply_chung")
+  applyXuan         Boolean @default(false) @map("apply_xuan")
+  applyMua          Boolean @default(false) @map("apply_mua")
+  applySrTo         Boolean @default(false) @map("apply_sr_to")
+  stageCode         String  @map("stage_code")
+  stageName         String  @map("stage_name")
+  productGroup      String  @map("product_group")
+  productId         String  @map("product_id")
+  packaging         String?
+  pestTarget        String? @map("pest_target")
+  treatmentMethod   String? @map("treatment_method")
+  dosage            Float
+  applications      Float
+  cmType            String  @map("cm_type")
+  specialFactor     Float?  @map("special_factor")
+  ndType            String  @map("nd_type")
+  substituteCount   Int     @default(1) @map("substitute_count")
+  substituteIsAuto  Boolean @default(false) @map("substitute_is_auto")
+  unitPrice         Float   @map("unit_price")
+  nssFromThuong     Float?  @map("nss_from_thuong")
+  nssToThuong       Float?  @map("nss_to_thuong")
+  nssFromNep        Float?  @map("nss_from_nep")
+  nssToNep          Float?  @map("nss_to_nep")
+  nssFromNhat       Float?  @map("nss_from_nhat")
+  nssToNhat         Float?  @map("nss_to_nhat")
+  stageScheduleCode String? @map("stage_schedule_code")
+  volPerHa          Float   @map("vol_per_ha")
+  valPerHa          Float   @map("val_per_ha")
+  pThuong           Float[] @map("p_thuong") // 6 lags: k-1..k+4
+  pNep              Float[] @map("p_nep")
+  pNhat             Float[] @map("p_nhat")
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([datasetId, regimenCode])
+  @@index([datasetId, productId])
+  @@map("regimen_items")
+}
+
+model LandArea {
+  id              String  @id @default(cuid())
+  datasetId       String  @map("dataset_id")
+  wardCropId      Int     @map("ward_crop_id")
+  provinceCode    String  @map("province_code")
+  wardCode        String? @map("ward_code")
+  srcProvince     String  @map("src_province")
+  srcWard         String  @map("src_ward")
+  oldProvince     String  @map("old_province")
+  oldDistrict     String  @map("old_district")
+  oldWard         String  @map("old_ward")
+  region          String
+  cropId          String  @map("crop_id")
+  regimenCode     String  @default("") @map("regimen_code")
+  tpKey           String  @default("") @map("tp_key")
+  regimenKey1     String  @default("") @map("regimen_key_1")
+  scheduleCode1   String  @default("") @map("schedule_code_1")
+  regimenKey2     String  @default("") @map("regimen_key_2")
+  scheduleCode2   String  @default("") @map("schedule_code_2")
+  allocationRatio Float   @default(1) @map("allocation_ratio")
+  cropAreaHa      Float   @default(0) @map("crop_area_ha")
+  seasons         Float   @default(1)
+  cultivatedHa    Float   @default(0) @map("cultivated_ha")
+  base1           Float   @default(0)
+  base2           Float   @default(0)
+  tpPct           Float   @default(0) @map("tp_pct")
+  vol             Float   @default(0)
+  val             Float   @default(0)
+  volM            Float[] @map("vol_m") // 12 months
+  valM            Float[] @map("val_m") // 12 months
+
+  dataset  Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  province Province @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  ward     Ward?    @relation(fields: [wardCode], references: [code], onDelete: SetNull)
+  crop     Crop     @relation(fields: [cropId], references: [id], onDelete: Restrict)
+
+  @@index([datasetId, provinceCode, cropId])
+  @@index([datasetId, wardCode, cropId])
+  @@index([datasetId, wardCropId])
+  @@map("land_areas")
+}
+
+// ============================================================
+// 5. DATASET-SCOPED PRE-COMPUTED SUMMARIES (FOR FAST MAP API)
+// ============================================================
+
+model WardCropStat {
+  id           String  @id @default(cuid())
+  datasetId    String  @map("dataset_id")
+  provinceCode String  @map("province_code")
+  wardCode     String? @map("ward_code") // null = unmapped wards aggregated per province+crop
+  cropId       String  @map("crop_id")
+  cropGroup    String  @map("crop_group")
+  cropAreaHa   Float   @map("crop_area_ha")
+  cultivatedHa Float   @map("cultivated_ha")
+  vol          Float
+  val          Float
+  volM         Float[] @map("vol_m")
+  valM         Float[] @map("val_m")
+
+  dataset  Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  province Province @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  ward     Ward?    @relation(fields: [wardCode], references: [code], onDelete: SetNull)
+  crop     Crop     @relation(fields: [cropId], references: [id], onDelete: Restrict)
+
+  @@index([datasetId, provinceCode, cropId])
+  @@index([datasetId, wardCode])
+  @@map("ward_crop_stats")
+}
+
+model ProvinceCropStat {
+  id           String  @id @default(cuid())
+  datasetId    String  @map("dataset_id")
+  provinceCode String  @map("province_code")
+  cropId       String  @map("crop_id")
+  cropGroup    String  @map("crop_group")
+  cropAreaHa   Float   @map("crop_area_ha")
+  cultivatedHa Float   @map("cultivated_ha")
+  vol          Float
+  val          Float
+  volM         Float[] @map("vol_m")
+  valM         Float[] @map("val_m")
+  wardCount    Int     @default(0) @map("ward_count")
+
+  dataset  Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  province Province @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  crop     Crop     @relation(fields: [cropId], references: [id], onDelete: Restrict)
+
+  @@unique([datasetId, provinceCode, cropId])
+  @@index([datasetId, cropGroup])
+  @@map("province_crop_stats")
+}
+
+model ProvinceCropProductStat {
+  id           String  @id @default(cuid())
+  datasetId    String  @map("dataset_id")
+  provinceCode String  @map("province_code")
+  cropId       String  @map("crop_id")
+  cropGroup    String  @map("crop_group")
+  productGroup String  @map("product_group")
+  productId    String  @map("product_id")
+  vol          Float
+  val          Float
+  volM         Float[] @map("vol_m")
+  valM         Float[] @map("val_m")
+
+  dataset  Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  province Province @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  crop     Crop     @relation(fields: [cropId], references: [id], onDelete: Restrict)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([datasetId, provinceCode, cropId])
+  @@index([datasetId, productId])
+  @@index([datasetId, productGroup])
+  @@map("province_crop_product_stats")
+}
+
+model WardRegimenBase {
+  id           String  @id @default(cuid())
+  datasetId    String  @map("dataset_id")
+  provinceCode String  @map("province_code")
+  wardCode     String? @map("ward_code")
+  cropId       String  @map("crop_id")
+  regimenKey   String  @map("regimen_key")
+  tpBaseHa     Float   @map("tp_base_ha")
+
+  dataset  Dataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  province Province @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  ward     Ward?    @relation(fields: [wardCode], references: [code], onDelete: SetNull)
+  crop     Crop     @relation(fields: [cropId], references: [id], onDelete: Restrict)
+
+  @@index([datasetId, wardCode, cropId])
+  @@index([datasetId, provinceCode, cropId])
+  @@map("ward_regimen_bases")
+}

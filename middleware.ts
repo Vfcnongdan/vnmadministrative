@@ -1,20 +1,32 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
-import { redis } from "./app/utils/redis";
+import { redis, isRedisConfigured } from "./app/lib/redis";
 
-const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "fallback-secret-at-least-32-chars-long"
-);
+const isProd = process.env.NODE_ENV === "production";
+
+function getSecret(): Uint8Array {
+  const s = process.env.JWT_SECRET;
+  if (!s || s.length < 32) {
+    if (isProd) {
+      throw new Error("JWT_SECRET must be configured (>= 32 chars) in production");
+    }
+    return new TextEncoder().encode("dev-only-cropsmap-jwt-secret-key-32-chars!");
+  }
+  return new TextEncoder().encode(s);
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow access to login page, API routes for login, and public assets
+  // Allow login page, login/logout APIs, and static assets
   if (
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/login") ||
-    pathname.includes(".") // Static files like .json, .js, .css
+    pathname.startsWith("/api/auth/login") ||
+    pathname.startsWith("/api/logout") ||
+    pathname.startsWith("/api/auth/logout") ||
+    pathname.includes(".")
   ) {
     return NextResponse.next();
   }
@@ -29,51 +41,58 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    // Verify token
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, getSecret());
+    const userId = String(payload.sub || "");
+    const sessionId = String(payload.sessionId || "");
+    const role = String(payload.role || "").toUpperCase();
 
-    const username = payload.username as string;
-    const sessionId = payload.sessionId as string;
-
-    // Skip redis check if UPSTASH_REDIS_REST_URL is missing (graceful fallback)
-    if (process.env.UPSTASH_REDIS_REST_URL) {
-      if (!sessionId || !username) {
-        throw new Error("Missing session data");
-      }
-
-      const validSessionId = await redis.get(`session:${username}`);
-      
-      if (sessionId !== validSessionId) {
-        throw new Error("Session expired or replaced by newer login");
-      }
+    if (!userId || !sessionId || !role) {
+      throw new Error("Incomplete session payload");
     }
 
-    // Protect admin routes
-    const role = payload.role as string;
-    if (pathname.startsWith("/admin") && (role !== "admin" && role !== "bgd")) {
+    // Single-session check against Upstash Redis (REST works in Edge runtime).
+    // Production: Upstash is mandatory (fail-closed).
+    // Local dev without Upstash: the in-memory fallback lives in the Node runtime and is NOT
+    // shared with this Edge middleware, so we skip the check here. The Node-side getSession()
+    // used by /api/auth/session and every API route still enforces the session.
+    if (isRedisConfigured) {
+      const validSessionId = await redis.get<string>(`session:${userId}`);
+      if (!validSessionId || validSessionId !== sessionId) {
+        throw new Error("Session expired or replaced by newer login");
+      }
+    } else if (isProd) {
+      throw new Error("Redis is required in production");
+    }
+
+    // Protect /admin pages and /api/admin routes (only ADMIN and BGD)
+    if (
+      (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) &&
+      role !== "ADMIN" &&
+      role !== "BGD"
+    ) {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+      }
       return NextResponse.redirect(new URL("/", request.url));
     }
 
     return NextResponse.next();
   } catch (err) {
-    // Token invalid or expired
     const response = pathname.startsWith("/api/")
       ? NextResponse.json({ message: "Unauthorized" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", request.url));
-      
+
+    if (!isProd) {
+      response.headers.set(
+        "x-auth-debug",
+        encodeURIComponent(err instanceof Error ? err.message : String(err)).slice(0, 300)
+      );
+    }
     response.cookies.delete("auth_token");
     return response;
   }
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
