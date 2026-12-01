@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -34,6 +35,9 @@ pool.on("error", (err: Error & { code?: string; syscall?: string }) => {
   }
   console.error("[PgPool Error]", err);
 });
+
+// Drain idle connections cleanly on Vercel Fluid Compute suspend
+attachDatabasePool(pool);
 
 const adapter = new PrismaPg(pool);
 
