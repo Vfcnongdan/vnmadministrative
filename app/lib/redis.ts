@@ -9,9 +9,11 @@ interface RedisLike {
 }
 
 const isProd = process.env.NODE_ENV === "production";
-const hasUpstash = Boolean(
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-);
+const redisUrl =
+  process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+const redisToken =
+  process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+const hasUpstash = Boolean(redisUrl && redisToken);
 
 // In-memory fallback ONLY for local development when Upstash Dev isn't configured yet
 const globalForDevRedis = globalThis as unknown as {
@@ -70,8 +72,8 @@ let redisInstance: RedisLike;
 
 if (hasUpstash) {
   redisInstance = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL!,
-    token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+    url: redisUrl,
+    token: redisToken,
   }) as unknown as RedisLike;
 } else if (isProd) {
   // Fail-closed in production: any Redis call throws if Upstash is not configured
