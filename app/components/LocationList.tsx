@@ -11,6 +11,8 @@ interface LocationListProps {
   onLocationClick: (location: SelectedLocation) => void;
   highlightedProvinceCodes?: string[];
   highlightedWardCodes?: string[];
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 export default function LocationList({
@@ -19,27 +21,34 @@ export default function LocationList({
   onLocationClick,
   highlightedProvinceCodes = [],
   highlightedWardCodes = [],
+  isCollapsed = false,
+  onToggleCollapse,
 }: LocationListProps) {
-  const [expandedProvince, setExpandedProvince] = useState<string | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const [toggledProvince, setToggledProvince] = useState<{
+    forSelected: string | null;
+    code: string | null;
+  } | null>(null);
   const provinceRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
-  useEffect(() => {
-    if (selectedLocation?.provinceCode) {
-      setExpandedProvince(selectedLocation.provinceCode);
+  const selectedProvCode = selectedLocation?.provinceCode ?? null;
+  const expandedProvince =
+    toggledProvince && toggledProvince.forSelected === selectedProvCode
+      ? toggledProvince.code
+      : selectedProvCode;
 
-      // Use requestAnimationFrame or setTimeout to ensure the DOM has updated (expanded) before scrolling
-      setTimeout(() => {
-        const provinceElement = provinceRefs.current[selectedLocation.provinceCode];
-        if (provinceElement) {
-          provinceElement.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }
-      }, 100);
-    }
-  }, [selectedLocation]);
+  useEffect(() => {
+    if (!selectedProvCode) return;
+    const timer = setTimeout(() => {
+      const provinceElement = provinceRefs.current[selectedProvCode];
+      if (provinceElement) {
+        provinceElement.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [selectedProvCode]);
 
   const isActive = (
     type: "province" | "ward",
@@ -63,13 +72,29 @@ export default function LocationList({
   return (
     <div className="flex flex-col md:h-full md:overflow-y-auto bg-white/50 md:bg-white scrollbar-thin scrollbar-thumb-gray-300 md:overscroll-contain">
 
-      <div className="p-4 border-b border-gray-100 sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md">
-        <h2 className="text-lg font-bold text-gray-800">Danh sách địa phương</h2>
-        <p className="text-xs text-gray-500 mt-1">
-          {formatNumber(provinces.length)} tỉnh/thành • {formatNumber(provinces.reduce((sum, p) => sum + p.wards.length, 0))} xã/phường
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        className={`w-full text-left px-3.5 py-2.5 border-b border-gray-100 sticky top-0 z-10 bg-white md:bg-white backdrop-blur-md flex items-center justify-between gap-2 ${
+          onToggleCollapse ? "hover:bg-gray-50 cursor-pointer" : "cursor-default"
+        }`}
+      >
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-gray-800">Danh sách địa phương</h2>
+          <p className="text-[11px] text-gray-500 mt-0.5">
+            {formatNumber(provinces.length)} tỉnh/thành • {formatNumber(provinces.reduce((sum, p) => sum + p.wards.length, 0))} xã/phường
+          </p>
+        </div>
+        {onToggleCollapse && (
+          <ChevronIcon
+            className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${
+              isCollapsed ? "" : "rotate-90"
+            }`}
+          />
+        )}
+      </button>
 
+      {!isCollapsed && (
       <div className="divide-y divide-gray-100">
         <div className="pb-12">
           {provinces.map((province) => (
@@ -110,9 +135,10 @@ export default function LocationList({
                   className="px-4 flex items-center justify-center border-l border-black/5 hover:bg-black/5 transition-colors"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setExpandedProvince(
-                      expandedProvince === province.code ? null : province.code
-                    );
+                    setToggledProvince({
+                      forSelected: selectedProvCode,
+                      code: expandedProvince === province.code ? null : province.code,
+                    });
                   }}
                 >
                   <ChevronIcon
@@ -153,6 +179,7 @@ export default function LocationList({
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

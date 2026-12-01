@@ -32,12 +32,16 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
-!.env.*
-.env.local
+!.env.example
 
 # vercel
 .vercel
 
+# large source spreadsheets & private data
+docs/*.xlsx
+docs/*.xls
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.neon

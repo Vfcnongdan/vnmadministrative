@@ -40,8 +40,9 @@ export default function HamburgerMenu({
       .then((data) => {
         if (data.user) {
           setUsername(data.user.name || data.user.username);
-          setUserRole(data.user.role);
-          if (data.user.role === "admin" || data.user.role === "bgd") {
+          const roleUpper = String(data.user.role || "").toUpperCase();
+          setUserRole(roleUpper);
+          if (roleUpper === "ADMIN" || roleUpper === "BGD") {
             setIsAdmin(true);
           }
         }
@@ -154,15 +155,23 @@ export default function HamburgerMenu({
             <>
               <div className="h-px bg-gray-100 my-1"></div>
               <Link
+                href="/admin"
+                className="w-full px-4 py-3 text-left text-sm text-emerald-700 hover:bg-emerald-50 flex items-center gap-3 transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
+                <span className="text-base">⚙️</span>
+                <span className="font-bold">Quản trị Crops Map</span>
+              </Link>
+              <Link
                 href="/admin/users"
-                className="w-full px-4 py-3 text-left text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
+                className="w-full px-4 py-2.5 text-left text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
                 onClick={() => setIsOpen(false)}
               >
                 <UsersIcon className="w-[18px] h-[18px]" />
-                <span className="font-bold">Quản lý User</span>
+                <span className="font-bold">Quản lý User & GPS</span>
               </Link>
               
-              {userRole === "admin" && (
+              {(userRole === "ADMIN" || userRole === "BGD") && (
                 <div className="px-2 pb-2">
                   <button
                     onClick={() => setIsTrackingOpen(!isTrackingOpen)}
