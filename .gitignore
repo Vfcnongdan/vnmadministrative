@@ -44,3 +44,4 @@ docs/*.xls
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.neon
