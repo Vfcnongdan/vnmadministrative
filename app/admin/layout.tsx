@@ -11,6 +11,7 @@ import {
   MapPin,
   Store,
   Users,
+  KeyRound,
   ArrowLeft,
   LogOut,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { href: "/admin/areas", label: "Diện tích & Khớp xã", icon: MapPin },
   { href: "/admin/agents", label: "Đại lý C2", icon: Store },
   { href: "/admin/users", label: "Người dùng & GPS", icon: Users },
+  { href: "/admin/mcp", label: "AI / MCP Tokens", icon: KeyRound, adminOnly: true },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -56,7 +58,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === "ADMIN").map((item) => {
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href

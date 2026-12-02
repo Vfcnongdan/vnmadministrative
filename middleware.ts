@@ -19,13 +19,14 @@ function getSecret(): Uint8Array {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow login page, login/logout APIs, and static assets
+  // Allow login page, login/logout APIs, MCP Bearer-authenticated endpoint, and static assets
   if (
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/login") ||
     pathname.startsWith("/api/auth/login") ||
     pathname.startsWith("/api/logout") ||
     pathname.startsWith("/api/auth/logout") ||
+    pathname.startsWith("/api/mcp") ||
     pathname.includes(".")
   ) {
     return NextResponse.next();
