@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Province, SelectedLocation } from "./types/administrative";
 import {
   DbAgentPoint,
@@ -52,6 +52,9 @@ export default function Home() {
   const [wardDetail, setWardDetail] = useState<WardDetailResponse | null>(null);
   const [loadedDetailKey, setLoadedDetailKey] = useState("");
   const [agents, setAgents] = useState<DbAgentPoint[]>([]);
+  const [allAgents, setAllAgents] = useState<DbAgentPoint[] | null>(null);
+  const provinceDetailCacheRef = useRef(new Map<string, ProvinceDetailResponse>());
+  const wardDetailCacheRef = useRef(new Map<string, WardDetailResponse>());
 
   // UI state
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
@@ -84,6 +87,14 @@ export default function Home() {
       })
       .catch(() => {});
 
+    // Preload all agents once in the background so region selection shows points in 0ms
+    fetch("/api/map/agents")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.agents) setAllAgents(data.agents);
+      })
+      .catch(() => {});
+
     if ("serviceWorker" in navigator) {
       const registerSW = () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -109,35 +120,62 @@ export default function Home() {
       .catch(() => {});
   }, [selectedCropId, selectedProductGroup, selectedProductId, selectedMonth]);
 
+  const datasetVer = `${filtersMeta?.dataset?.id ?? "1"}:${filtersMeta?.dataset?.updatedAt ?? ""}`;
   const detailKey = selectedLocation
-    ? `${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`
+    ? `${datasetVer}:${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`
     : "";
   const isDetailLoading = Boolean(detailKey && loadedDetailKey !== detailKey);
 
-  // 3. Lazy-load Province or Ward detail when selectedLocation or month/crop changes
+  // 3. Lazy-load Province or Ward detail with client-side cache (decoupled from map points)
   useEffect(() => {
     if (!selectedLocation) return;
 
     let cancelled = false;
-    const currentKey = `${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`;
+    const currentKey = `${datasetVer}:${selectedLocation.provinceCode}:${selectedLocation.wardCode ?? ""}:${selectedMonth}:${selectedCropId}`;
+    const provCacheKey = `${datasetVer}:${selectedLocation.provinceCode}:${selectedMonth}:${selectedCropId}`;
+    const wardCacheKey =
+      selectedLocation.type === "ward" && selectedLocation.wardCode
+        ? `${datasetVer}:${selectedLocation.wardCode}:${selectedMonth}`
+        : "";
+
+    const cachedProv = provinceDetailCacheRef.current.get(provCacheKey) ?? null;
+    const cachedWard = wardCacheKey ? (wardDetailCacheRef.current.get(wardCacheKey) ?? null) : null;
+
+    if (cachedProv && (!wardCacheKey || cachedWard)) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setProvinceDetail(cachedProv);
+        setWardDetail(cachedWard);
+        setLoadedDetailKey(currentKey);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const pQs = new URLSearchParams();
     if (selectedMonth > 0) pQs.set("month", String(selectedMonth));
     if (selectedCropId) pQs.set("cropId", selectedCropId);
 
-    const fetchProv = fetch(
-      `/api/map/provinces/${selectedLocation.provinceCode}?${pQs.toString()}`
-    ).then((r) => (r.ok ? r.json() : null));
+    const fetchProv = cachedProv
+      ? Promise.resolve(cachedProv)
+      : fetch(`/api/map/provinces/${selectedLocation.provinceCode}?${pQs.toString()}`).then(
+          (r) => (r.ok ? (r.json() as Promise<ProvinceDetailResponse>) : null)
+        );
 
     const fetchWard =
-      selectedLocation.type === "ward" && selectedLocation.wardCode
-        ? fetch(
-            `/api/map/wards/${selectedLocation.wardCode}?month=${selectedMonth}`
-          ).then((r) => (r.ok ? r.json() : null))
+      wardCacheKey
+        ? cachedWard
+          ? Promise.resolve(cachedWard)
+          : fetch(`/api/map/wards/${selectedLocation.wardCode}?month=${selectedMonth}`).then(
+              (r) => (r.ok ? (r.json() as Promise<WardDetailResponse>) : null)
+            )
         : Promise.resolve(null);
 
     Promise.all([fetchProv, fetchWard])
       .then(([pData, wData]) => {
+        if (pData) provinceDetailCacheRef.current.set(provCacheKey, pData);
+        if (wardCacheKey && wData) wardDetailCacheRef.current.set(wardCacheKey, wData);
         if (cancelled) return;
         setProvinceDetail(pData);
         setWardDetail(wData);
@@ -150,16 +188,38 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [selectedLocation, selectedMonth, selectedCropId]);
+  }, [datasetVer, selectedLocation, selectedMonth, selectedCropId]);
 
   const hasAgentScope = Boolean(selectedLocation || selectedRegion || selectedSalesPerson);
   const visibleProvinceDetail = selectedLocation ? provinceDetail : null;
   const visibleWardDetail = selectedLocation ? wardDetail : null;
-  const visibleAgents = hasAgentScope ? agents : EMPTY_AGENTS;
 
-  // 4. Fetch Agents C2 for selected location + region/salesPerson filters
+  // Instant 0ms client-side filtering when allAgents cache is ready; fallback to scoped fetch before preload finishes
+  const visibleAgents = useMemo(() => {
+    if (!hasAgentScope) return EMPTY_AGENTS;
+    if (allAgents) {
+      return allAgents.filter((a) => {
+        if (selectedLocation?.provinceCode && a.provinceCode !== selectedLocation.provinceCode) {
+          return false;
+        }
+        if (
+          selectedLocation?.type === "ward" &&
+          selectedLocation.wardCode &&
+          a.wardCode !== selectedLocation.wardCode
+        ) {
+          return false;
+        }
+        if (selectedRegion && a.region !== selectedRegion) return false;
+        if (selectedSalesPerson && a.salesPerson !== selectedSalesPerson) return false;
+        return true;
+      });
+    }
+    return agents;
+  }, [hasAgentScope, allAgents, agents, selectedLocation, selectedRegion, selectedSalesPerson]);
+
+  // 4. Fallback scoped fetch ONLY while background preload hasn't finished yet
   useEffect(() => {
-    if (!hasAgentScope) return;
+    if (!hasAgentScope || allAgents !== null) return;
     const qs = new URLSearchParams();
     if (selectedLocation?.provinceCode) qs.set("provinceCode", selectedLocation.provinceCode);
     if (selectedLocation?.type === "ward" && selectedLocation.wardCode) {
@@ -174,7 +234,7 @@ export default function Home() {
         if (data?.agents) setAgents(data.agents);
       })
       .catch(() => {});
-  }, [hasAgentScope, selectedLocation, selectedRegion, selectedSalesPerson]);
+  }, [hasAgentScope, allAgents, selectedLocation, selectedRegion, selectedSalesPerson]);
 
   // 5. Geolocation permission
   useEffect(() => {
@@ -460,10 +520,10 @@ export default function Home() {
         <button
           type="button"
           onClick={() => setIsBottomSheetOpen(true)}
-          className="md:hidden fixed bottom-5 left-4 z-[950] bg-blue-600 text-white px-4 py-2.5 rounded-full shadow-xl text-xs font-bold flex items-center gap-2"
+          className="md:hidden fixed bottom-5 left-4 z-[2400] bg-blue-600 text-white px-4 py-2.5 rounded-full shadow-xl text-xs font-bold flex items-center gap-2 cursor-pointer"
         >
           <span>🗺️</span>
-          <span>Bộ lọc & Địa điểm</span>
+          <span>Bộ lọc &amp; Địa điểm</span>
         </button>
       </main>
 
@@ -507,34 +567,61 @@ export default function Home() {
         isInfoOpened={isBottomSheetOpen}
         onToggle={setIsBottomSheetOpen}
       >
-        <div className="p-3 space-y-4">
-          <CropFilter
-            crops={filtersMeta?.crops || []}
-            productGroups={filtersMeta?.productGroups || []}
-            products={filtersMeta?.products || []}
-            regions={filtersMeta?.regions || []}
-            salesPersons={filtersMeta?.salesPersons || []}
-            selectedCropId={selectedCropId}
-            selectedProductGroup={selectedProductGroup}
-            selectedProductId={selectedProductId}
-            selectedMonth={selectedMonth}
-            heatmapMetric={heatmapMetric}
-            selectedRegion={selectedRegion}
-            selectedSalesPerson={selectedSalesPerson}
-            onCropChange={setSelectedCropId}
-            onProductGroupChange={setSelectedProductGroup}
-            onProductChange={setSelectedProductId}
-            onMonthChange={setSelectedMonth}
-            onHeatmapMetricChange={setHeatmapMetric}
-            onRegionChange={setSelectedRegion}
-            onSalesPersonChange={setSelectedSalesPerson}
-            onResetAll={handleResetFilters}
-          />
-          <div className="h-72 border border-gray-100 rounded-xl overflow-hidden">
+        <div className="divide-y divide-gray-100">
+          <div>
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen((v) => !v)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 bg-white text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-gray-800">Bộ lọc</span>
+                {activeFilterCount > 0 && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </div>
+              <ChevronIcon
+                className={`w-4 h-4 text-gray-400 transition-transform ${
+                  isFilterOpen ? "rotate-90" : ""
+                }`}
+              />
+            </button>
+            {isFilterOpen && (
+              <div className="px-3 pb-3 bg-gray-50/70">
+                <CropFilter
+                  crops={filtersMeta?.crops || []}
+                  productGroups={filtersMeta?.productGroups || []}
+                  products={filtersMeta?.products || []}
+                  regions={filtersMeta?.regions || []}
+                  salesPersons={filtersMeta?.salesPersons || []}
+                  selectedCropId={selectedCropId}
+                  selectedProductGroup={selectedProductGroup}
+                  selectedProductId={selectedProductId}
+                  selectedMonth={selectedMonth}
+                  heatmapMetric={heatmapMetric}
+                  selectedRegion={selectedRegion}
+                  selectedSalesPerson={selectedSalesPerson}
+                  onCropChange={setSelectedCropId}
+                  onProductGroupChange={setSelectedProductGroup}
+                  onProductChange={setSelectedProductId}
+                  onMonthChange={setSelectedMonth}
+                  onHeatmapMetricChange={setHeatmapMetric}
+                  onRegionChange={setSelectedRegion}
+                  onSalesPersonChange={setSelectedSalesPerson}
+                  onResetAll={handleResetFilters}
+                />
+              </div>
+            )}
+          </div>
+          <div>
             <LocationList
               provinces={provinces}
               selectedLocation={selectedLocation}
               onLocationClick={handleSelectLocation}
+              isCollapsed={!isLocationOpen}
+              onToggleCollapse={() => setIsLocationOpen((v) => !v)}
             />
           </div>
         </div>
@@ -542,7 +629,7 @@ export default function Home() {
 
       {/* Mobile Info Sheet */}
       {isMobileInfoOpen && selectedLocation && (
-        <div className="md:hidden fixed inset-0 z-[1100] bg-white flex flex-col">
+        <div className="md:hidden fixed inset-0 z-[2700] bg-white flex flex-col">
           <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-base font-black text-gray-900 truncate">
               {selectedLocation.name}
