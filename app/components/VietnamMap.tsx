@@ -628,7 +628,8 @@ export default function VietnamMap({
   currentUserLocation = null,
 }: VietnamMapProps) {
   const [provinceGeoJson, setProvinceGeoJson] = useState<AnyFeature | null>(null);
-  // Cache of the last loaded ward geometry, keyed by province code
+  // Cache of loaded ward geometries by province code so revisiting a province is 0ms
+  const wardGeoCacheRef = useRef(new Map<string, AnyFeature>());
   const [wardGeo, setWardGeo] = useState<{ key: string; data: AnyFeature } | null>(null);
   const [currentZoom, setCurrentZoom] = useState(6);
 
@@ -647,10 +648,16 @@ export default function VietnamMap({
 
   useEffect(() => {
     if (!selectedProvinceCode || wardGeo?.key === selectedProvinceCode) return;
+    const cached = wardGeoCacheRef.current.get(selectedProvinceCode);
+    if (cached) {
+      queueMicrotask(() => setWardGeo({ key: selectedProvinceCode, data: cached }));
+      return;
+    }
     let cancelled = false;
     fetch(`/data/wards/${selectedProvinceCode}.json`)
       .then((res) => res.json())
       .then((data) => {
+        wardGeoCacheRef.current.set(selectedProvinceCode, data);
         if (!cancelled) setWardGeo({ key: selectedProvinceCode, data });
       })
       .catch(() => {});
